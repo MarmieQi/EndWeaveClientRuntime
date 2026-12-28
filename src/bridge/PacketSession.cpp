@@ -30,6 +30,16 @@ void replace(void* ctx, int id, const char* payload, std::size_t size) {
 }
 }
 
+int PacketSession::selectExternal(int protocol, int fallbackProtocol, bool enabled) {
+    if (!enabled) {
+        selectServer(0);
+        return 0;
+    }
+    const int target = protocol > 0 ? protocol : (fallbackProtocol > 0 ? fallbackProtocol : 0);
+    selectServer(target);
+    return target;
+}
+
 bool PacketSession::selectFriend(int protocol, int local, bool enabled, decltype(&ew_can_translate) canTranslate) {
     const bool translate = enabled && protocol > 0 && protocol != local && canTranslate && canTranslate(protocol);
     selectServer(protocol, translate);

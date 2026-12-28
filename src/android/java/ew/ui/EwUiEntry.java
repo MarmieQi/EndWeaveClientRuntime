@@ -90,6 +90,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
     private static boolean sValExternal = true;
     private static boolean sValXbox = true;
     private static boolean sValRealms = true;
+    private static int sValFallback = 0;
     private static EditText sEditMirror;
     private static boolean sSettingsBound;
 
@@ -717,9 +718,42 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         sValExternal = set == null || set.optBoolean("external_server", true);
         sValXbox = set == null || set.optBoolean("xbox_friend", true);
         sValRealms = set == null || set.optBoolean("realms", true);
+        sValFallback = set != null ? Math.max(0, set.optInt("fallback_protocol", 0)) : 0;
         String mirror = set != null ? set.optString("mirror_prefix", "") : "";
 
-        addToggleRow(act, tr("settings.external"), tr("settings.externalHint"), sValExternal, v -> sValExternal = v);
+        final View[] fallbackRow = { null };
+        addToggleRow(act, tr("settings.external"), tr("settings.externalHint"), sValExternal, v -> {
+            sValExternal = v;
+            if (fallbackRow[0] != null) {
+                fallbackRow[0].setEnabled(v);
+                fallbackRow[0].setAlpha(v ? 1.0f : 0.45f);
+            }
+        });
+
+        int clientProto = st.optInt("client_protocol", 0);
+        JSONObject inst = st.optJSONObject("installed");
+        JSONArray items = inst != null ? inst.optJSONArray("protocols") : null;
+        java.util.List<String> fbLabels = new java.util.ArrayList<>();
+        java.util.List<Integer> fbValues = new java.util.ArrayList<>();
+        fbLabels.add(tr("settings.fallbackOff"));
+        fbValues.add(0);
+        int selectedIdx = 0;
+        for (int i = 0; items != null && i < items.length(); ++i) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            int id = item.optInt("protocol", 0);
+            if (id <= 0 || id == clientProto) continue;
+            if (id == sValFallback) selectedIdx = fbValues.size();
+            fbLabels.add(item.optString("name", String.valueOf(id)) + " (" + id + ")");
+            fbValues.add(id);
+        }
+        fallbackRow[0] = EwLanguagePage.addComboRow(
+                act, sTabContent, sNavigation, tr("settings.fallback"), tr("settings.fallbackHint"),
+                fbLabels, selectedIdx, sValExternal, 6, idx -> {
+                    sValFallback = fbValues.get(idx);
+                    saveSettings();
+                });
+
         addToggleRow(act, tr("settings.friends"), tr("settings.friendHint"), sValXbox, v -> sValXbox = v);
         addToggleRow(act, tr("settings.realms"), tr("settings.realmHint"), sValRealms, v -> sValRealms = v);
 
@@ -817,6 +851,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
             obj.put("external_server", sValExternal);
             obj.put("xbox_friend", sValXbox);
             obj.put("realms", sValRealms);
+            obj.put("fallback_protocol", sValFallback);
             obj.put("mirror_prefix", sEditMirror != null ? sEditMirror.getText().toString().trim() : "");
             EwNativeBridge.nativeCommand("set_settings", obj.toString());
         } catch (Throwable ignored) {}

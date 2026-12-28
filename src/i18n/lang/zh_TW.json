@@ -69,5 +69,8 @@
   "language.zh_CN": "简体中文",
   "language.zh_TW": "繁體中文",
   "pill.updateAvailable": "有更新",
-  "pill.statusFailed": "狀態載入失敗"
+  "pill.statusFailed": "狀態載入失敗",
+  "settings.fallback": "未知協議備援",
+  "settings.fallbackOff": "關閉",
+  "settings.fallbackHint": "僅當外部伺服器未回傳通訊協定版本時生效"
 }

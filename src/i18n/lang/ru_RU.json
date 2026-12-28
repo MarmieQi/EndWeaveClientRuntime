@@ -69,5 +69,8 @@
   "language.zh_CN": "简体中文",
   "language.zh_TW": "繁體中文",
   "pill.updateAvailable": "Есть обновление",
-  "pill.statusFailed": "Статус недоступен"
+  "pill.statusFailed": "Статус недоступен",
+  "settings.fallback": "Резервный протокол",
+  "settings.fallbackOff": "Выкл.",
+  "settings.fallbackHint": "Используется, только если внешний сервер не сообщил протокол"
 }

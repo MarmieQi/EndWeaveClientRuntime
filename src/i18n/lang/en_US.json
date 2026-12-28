@@ -69,5 +69,8 @@
   "language.zh_CN": "简体中文",
   "language.zh_TW": "繁體中文",
   "pill.updateAvailable": "Update available",
-  "pill.statusFailed": "Status unavailable"
+  "pill.statusFailed": "Status unavailable",
+  "settings.fallback": "Fallback protocol",
+  "settings.fallbackOff": "Off",
+  "settings.fallbackHint": "Used only when an external server reports no protocol"
 }

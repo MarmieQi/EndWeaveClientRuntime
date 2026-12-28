@@ -69,5 +69,8 @@
   "language.zh_CN": "简体中文",
   "language.zh_TW": "繁體中文",
   "pill.updateAvailable": "Atualização disponível",
-  "pill.statusFailed": "Estado indisponível"
+  "pill.statusFailed": "Estado indisponível",
+  "settings.fallback": "Protocolo reserva",
+  "settings.fallbackOff": "Desativado",
+  "settings.fallbackHint": "Usado apenas quando um servidor externo não informa o protocolo"
 }

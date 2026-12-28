@@ -116,6 +116,7 @@ std::string               gMaxRealmsProtocolStr;
 std::atomic<bool> gEnableExternal{true};
 std::atomic<bool> gEnableXboxFriend{true};
 std::atomic<bool> gEnableRealms{true};
+std::atomic<int>  gFallbackProtocol{0};
 
 ew::win::ui::EndWeaveOverlay gOverlay;
 
@@ -578,9 +579,15 @@ LL_TYPE_INSTANCE_HOOK(
     auto world = this->mExternalServerWorldList.getWorld(id);
     {
         std::lock_guard lock(gNetGate);
-        const int targetProto =
-            (gEnableExternal.load(std::memory_order_relaxed) && world) ? (*world->mExternalServer).protocol : 0;
-        gSession.selectServer(targetProto);
+        const bool enabled  = gEnableExternal.load(std::memory_order_relaxed);
+        const int  reported = world ? (*world->mExternalServer).protocol : 0;
+        const int  fallback = gFallbackProtocol.load(std::memory_order_relaxed);
+        const int  selected = gSession.selectExternal(reported, fallback, enabled);
+        if (enabled && reported <= 0 && selected > 0) {
+            EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+                "External server reported protocol=0; using fallback protocol={}", selected
+            );
+        }
     }
     origin(id, std::move(onJoinServerCompleted), std::move(onErrorCallback));
 }
@@ -735,6 +742,7 @@ bool EndWeaveClientMod::enable() {
             gEnableExternal.store(s.externalServer, std::memory_order_relaxed);
             gEnableXboxFriend.store(s.xboxFriend, std::memory_order_relaxed);
             gEnableRealms.store(s.realms, std::memory_order_relaxed);
+            gFallbackProtocol.store(s.fallbackProtocol, std::memory_order_relaxed);
         };
         gOverlay.bind(std::move(uiBridge));
 

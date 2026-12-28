@@ -65,6 +65,7 @@ DEFAULT_SETTINGS = {
     "external_server": True,
     "xbox_friend": True,
     "realms": True,
+    "fallback_protocol": 0,
     "mirror_prefix": "",
     "language": "auto",
 }
@@ -484,6 +485,8 @@ class PackageManager:
                     if key in patch:
                         if isinstance(default_val, bool):
                             self.settings[key] = bool(patch[key])
+                        elif isinstance(default_val, int):
+                            self.settings[key] = max(0, int(patch[key]))
                         elif isinstance(default_val, str):
                             self.settings[key] = str(patch[key]).strip()
                 self._save_settings()

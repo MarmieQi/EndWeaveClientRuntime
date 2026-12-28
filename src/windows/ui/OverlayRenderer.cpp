@@ -122,9 +122,6 @@ void freeSrv12(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu, D3D12_
 }
 
 float computeUiScale(HWND hwnd) {
-    float dpiScale = hwnd ? ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd) : 1.0f;
-    if (dpiScale < 1.0f) dpiScale = 1.0f;
-
     float w = gBackBufferW;
     float h = gBackBufferH;
     if ((w <= 0.0f || h <= 0.0f) && hwnd) {
@@ -135,14 +132,15 @@ float computeUiScale(HWND hwnd) {
         }
     }
     // Industry-standard Reference Resolution (1920x1080) Shortest-Side Rule:
-    // keeps identical visual proportion across 1080p, 2K, 4K, and ultrawide monitors.
+    // single scaling source keeps identical visual proportion across 720p, 1080p, 2K, 4K, and ultrawide
+    // regardless of Windows desktop DPI scaling.
     float viewportScale = 1.0f;
     if (w > 0.0f && h > 0.0f) {
         viewportScale = std::min(w / 1920.0f, h / 1080.0f);
     }
-    const float raw       = std::clamp(std::max(dpiScale, viewportScale), 1.0f, 3.0f);
-    const float quantized = std::round(raw * 4.0f) * 0.25f;
-    return std::clamp(quantized, 1.0f, 3.0f);
+    const float raw       = std::clamp(viewportScale, 0.75f, 2.5f);
+    const float quantized = std::round(raw * 8.0f) * 0.125f;
+    return std::clamp(quantized, 0.75f, 2.5f);
 }
 
 void syncDpiScale(HWND hwnd) {
@@ -182,15 +180,15 @@ LRESULT CALLBACK overlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 void applyStyleAndFonts() {
     ImGui::StyleColorsDark();
     ImGuiStyle& style         = ImGui::GetStyle();
-    style.WindowRounding      = 10.0f;
-    style.FrameRounding       = 6.0f;
-    style.GrabRounding        = 5.0f;
-    style.TabRounding         = 6.0f;
+    style.WindowRounding      = 8.0f;
+    style.FrameRounding       = 5.0f;
+    style.GrabRounding        = 4.0f;
+    style.TabRounding         = 5.0f;
     style.WindowBorderSize    = 1.0f;
     style.FrameBorderSize     = 1.0f;
-    style.WindowPadding       = ImVec2(20.0f, 16.0f);
-    style.FramePadding        = ImVec2(14.0f, 9.0f);
-    style.ItemSpacing         = ImVec2(12.0f, 10.0f);
+    style.WindowPadding       = ImVec2(14.0f, 12.0f);
+    style.FramePadding        = ImVec2(10.0f, 6.0f);
+    style.ItemSpacing         = ImVec2(8.0f, 7.0f);
 
     auto& colors                     = style.Colors;
     colors[ImGuiCol_WindowBg]        = ImVec4(0.11f, 0.12f, 0.14f, 0.94f);
@@ -225,7 +223,7 @@ void applyStyleAndFonts() {
         "C:\\Windows\\Fonts\\msyh.ttf",
         "C:\\Windows\\Fonts\\simhei.ttf",
     };
-    constexpr float kBaseFontSize = 32.0f;
+    constexpr float kBaseFontSize = 20.0f;
     bool primaryLoaded = false;
     for (const char* path : fontCandidates) {
         if (std::filesystem::is_regular_file(path)) {

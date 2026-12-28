@@ -69,5 +69,8 @@
   "language.zh_CN": "简体中文",
   "language.zh_TW": "繁體中文",
   "pill.updateAvailable": "有更新",
-  "pill.statusFailed": "状态加载失败"
+  "pill.statusFailed": "状态加载失败",
+  "settings.fallback": "未知协议兜底",
+  "settings.fallbackOff": "关闭",
+  "settings.fallbackHint": "仅当外部服务器未返回协议号时生效"
 }

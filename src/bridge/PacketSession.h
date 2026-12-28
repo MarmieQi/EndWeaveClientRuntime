@@ -18,6 +18,7 @@ public:
     void selectServer(int protocol, bool enabled = true) {
         selectedProtocol = enabled ? protocol : 0;
     }
+    int selectExternal(int protocol, int fallbackProtocol, bool enabled);
     bool selectFriend(int protocol, int local, bool enabled, decltype(&ew_can_translate) canTranslate);
     void bind(decltype(&ew_packet) callback, int handshakeId) {
         exchange = callback;

@@ -136,8 +136,8 @@ EXPORT bool PLMod_Enable() {
             ew::android::ui::install(jvm, cache.string(), {
                 uiQuery,
                 uiCommand,
-                [](bool ext, bool xbox, bool realms) {
-                    ew::bridge::setFeatureToggles(ext, xbox, realms);
+                [](bool ext, bool xbox, bool realms, int fallback) {
+                    ew::bridge::setFeatureToggles(ext, xbox, realms, fallback);
                 },
             });
         } else {

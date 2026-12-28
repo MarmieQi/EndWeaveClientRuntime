@@ -12,6 +12,7 @@ struct RuntimeFeatureSettings {
     bool        externalServer{true};
     bool        xboxFriend{true};
     bool        realms{true};
+    int         fallbackProtocol{0};
     std::string mirrorPrefix;
     std::string language{"auto"};
 };

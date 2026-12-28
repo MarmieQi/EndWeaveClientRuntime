@@ -15,7 +15,7 @@
 
 namespace ew::android::ui {
 
-using ToggleSyncCallback = std::function<void(bool external, bool xboxFriend, bool realms)>;
+using ToggleSyncCallback = std::function<void(bool external, bool xboxFriend, bool realms, int fallbackProtocol)>;
 
 struct BridgeCallbacks {
     decltype(&ew_ui_query) query{};

@@ -50,6 +50,23 @@ bool extractBoolField(const std::string& json, const char* key, bool fallback) {
     return fallback;
 }
 
+int extractIntField(const std::string& json, const char* key, int fallback) {
+    std::string needle = std::string("\"") + key + "\"";
+    auto pos = json.find(needle);
+    if (pos == std::string::npos) return fallback;
+    pos = json.find(':', pos + needle.size());
+    if (pos == std::string::npos) return fallback;
+    ++pos;
+    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t')) ++pos;
+    if (pos >= json.size() || json[pos] < '0' || json[pos] > '9') return fallback;
+    int value = 0;
+    while (pos < json.size() && json[pos] >= '0' && json[pos] <= '9') {
+        value = value * 10 + (json[pos] - '0');
+        ++pos;
+    }
+    return value;
+}
+
 void syncTogglesFromJson(const std::string& json) {
     if (!gCallbacks.onTogglesChanged) return;
     auto sPos = json.find("\"settings\"");
@@ -58,7 +75,8 @@ void syncTogglesFromJson(const std::string& json) {
     bool ext = extractBoolField(sub, "external_server", true);
     bool xbox = extractBoolField(sub, "xbox_friend", true);
     bool realms = extractBoolField(sub, "realms", true);
-    gCallbacks.onTogglesChanged(ext, xbox, realms);
+    int fallback = extractIntField(sub, "fallback_protocol", 0);
+    gCallbacks.onTogglesChanged(ext, xbox, realms, fallback);
 }
 
 JNIEnv* getEnv(bool& didAttach) {

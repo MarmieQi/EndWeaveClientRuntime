@@ -154,9 +154,10 @@ void EndWeaveOverlay::syncState(bool force) {
 
         if (j.contains("settings") && j["settings"].is_object()) {
             const auto& s           = j["settings"];
-            mSettings.externalServer = s.value("external_server", true);
-            mSettings.xboxFriend     = s.value("xbox_friend", true);
-            mSettings.realms         = s.value("realms", true);
+            mSettings.externalServer   = s.value("external_server", true);
+            mSettings.xboxFriend       = s.value("xbox_friend", true);
+            mSettings.realms           = s.value("realms", true);
+            mSettings.fallbackProtocol = std::max(0, s.value("fallback_protocol", 0));
             const std::string mirror = s.value("mirror_prefix", "");
             if (!mHasState || mirror != mSettings.mirrorPrefix) {
                 mSettings.mirrorPrefix = mirror;
@@ -261,9 +262,9 @@ void EndWeaveOverlay::renderManagerWindow() {
     const bool   scaleChanged = std::fabs(scale - mLastUiScale) > 0.01f;
     mLastUiScale              = scale;
 
-    const float margin  = dp(24.0f);
-    const float targetW = std::min(dp(1120.0f), display.x * 0.72f);
-    const float targetH = std::min(dp(780.0f), display.y * 0.76f);
+    const float margin  = dp(20.0f);
+    const float targetW = std::min(dp(720.0f), display.x * 0.72f);
+    const float targetH = std::min(dp(500.0f), display.y * 0.76f);
 
     ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (mCenterNextOpen || scaleChanged) {
@@ -273,8 +274,8 @@ void EndWeaveOverlay::renderManagerWindow() {
         ImGui::SetNextWindowSize(ImVec2(targetW, targetH), ImGuiCond_FirstUseEver);
     }
     ImGui::SetNextWindowSizeConstraints(
-        ImVec2(dp(560.0f), dp(420.0f)),
-        ImVec2(std::max(dp(560.0f), display.x - margin * 2.0f), std::max(dp(420.0f), display.y - margin * 2.0f))
+        ImVec2(dp(460.0f), dp(340.0f)),
+        ImVec2(std::max(dp(460.0f), display.x - margin * 2.0f), std::max(dp(340.0f), display.y - margin * 2.0f))
     );
 
     char title[128];
@@ -492,6 +493,49 @@ void EndWeaveOverlay::renderSettingsTab() {
     ImGui::Spacing();
     bool changed = false;
     changed |= ImGui::Checkbox(tr("windows.external"), &mSettings.externalServer);
+    {
+        ImGui::BeginDisabled(!mSettings.externalServer);
+        ImGui::Indent(dp(20.0f));
+        std::string preview = tr("settings.fallbackOff");
+        if (mSettings.fallbackProtocol > 0 && mSettings.fallbackProtocol != mClientProtocol) {
+            for (const auto& p : mProtocols) {
+                if (p.protocol == mSettings.fallbackProtocol) {
+                    preview = p.name + " (" + std::to_string(p.protocol) + ")";
+                    break;
+                }
+            }
+        }
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(tr("settings.fallback"));
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(std::min(dp(260.0f), ImGui::GetContentRegionAvail().x));
+        if (ImGui::BeginCombo("##FallbackProtocolCombo", preview.c_str())) {
+            const bool offSelected = (mSettings.fallbackProtocol == 0);
+            if (ImGui::Selectable(tr("settings.fallbackOff"), offSelected)) {
+                if (!offSelected) {
+                    mSettings.fallbackProtocol = 0;
+                    changed                    = true;
+                }
+            }
+            if (offSelected) ImGui::SetItemDefaultFocus();
+            for (const auto& p : mProtocols) {
+                if (p.protocol <= 0 || p.protocol == mClientProtocol) continue;
+                const std::string label    = p.name + " (" + std::to_string(p.protocol) + ")";
+                const bool        selected = (mSettings.fallbackProtocol == p.protocol);
+                if (ImGui::Selectable(label.c_str(), selected)) {
+                    if (!selected) {
+                        mSettings.fallbackProtocol = p.protocol;
+                        changed                    = true;
+                    }
+                }
+                if (selected) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::TextDisabled("%s", tr("settings.fallbackHint"));
+        ImGui::Unindent(dp(20.0f));
+        ImGui::EndDisabled();
+    }
     changed |= ImGui::Checkbox(tr("windows.friends"), &mSettings.xboxFriend);
     changed |= ImGui::Checkbox(tr("windows.realms"), &mSettings.realms);
 
@@ -513,6 +557,7 @@ void EndWeaveOverlay::renderSettingsTab() {
             {"external_server", mSettings.externalServer},
             {"xbox_friend", mSettings.xboxFriend},
             {"realms", mSettings.realms},
+            {"fallback_protocol", mSettings.fallbackProtocol},
             {"mirror_prefix", mSettings.mirrorPrefix},
         };
         mBridge.sendCommand("set_settings", j.dump().c_str());

@@ -57,6 +57,10 @@ int main(int argc, char** argv) {
     assert(!session.selectFriend(remote, client, true, nullptr));
     assert(ew_can_translate(2169));
     assert(session.selectFriend(2169, client, true, ew_can_translate));
+    assert(session.selectExternal(remote, 2169, true) == remote);
+    assert(session.selectExternal(0, 2169, true) == 2169);
+    assert(session.selectExternal(0, 2169, false) == 0);
+    expectNative();
     session.selectServer(remote);
     session.selectServer(remote, false);
     expectNative();

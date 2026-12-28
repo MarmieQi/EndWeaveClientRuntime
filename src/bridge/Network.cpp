@@ -50,6 +50,7 @@ thread_local bool inRealmsRequest = false;
 std::atomic<bool> enableExternal{true};
 std::atomic<bool> enableXboxFriend{true};
 std::atomic<bool> enableRealms{true};
+std::atomic<int> fallbackExternalProtocol{0};
 
 void joinFlowStep1(void* self) {
     int* protoPtr = nullptr;
@@ -145,12 +146,23 @@ void joinWorld(void* self, const char* world, ServerType type, void* target,
             std::memcpy(&protocol, world + remoteProtocol, sizeof protocol);
             break;
         }
-        __android_log_print(ANDROID_LOG_INFO, "EWClient", "NetworkWorldInfo type=%d protocol=%d",
-                            static_cast<int>(type), protocol);
     }
+    int selected{};
     {
         std::lock_guard lock(gate);
-        session.selectServer(protocol);
+        const int fallback = (type == ServerType::ExternalServer)
+            ? fallbackExternalProtocol.load(std::memory_order_relaxed) : 0;
+        selected = session.selectExternal(protocol, fallback, enabled);
+    }
+    if (enabled) {
+        if (protocol <= 0 && selected > 0) {
+            __android_log_print(ANDROID_LOG_INFO, "EWClient",
+                                "NetworkWorldInfo type=%d protocol=0 -> fallback=%d",
+                                static_cast<int>(type), selected);
+        } else {
+            __android_log_print(ANDROID_LOG_INFO, "EWClient", "NetworkWorldInfo type=%d protocol=%d",
+                                static_cast<int>(type), protocol);
+        }
     }
     reinterpret_cast<JoinWorld>(joiner.original)(self, world, type, target, completed, cancelled, error);
 }
@@ -202,10 +214,11 @@ void bindLocalPlayer(void* player) {
     if (auto component = playerIdentity(player)) session.bindIdentity(clientUuid(component));
 }
 
-void setFeatureToggles(bool external, bool xboxFriend, bool realms) {
+void setFeatureToggles(bool external, bool xboxFriend, bool realms, int fallbackProtocol) {
     enableExternal.store(external, std::memory_order_relaxed);
     enableXboxFriend.store(xboxFriend, std::memory_order_relaxed);
     enableRealms.store(realms, std::memory_order_relaxed);
+    fallbackExternalProtocol.store(fallbackProtocol > 0 ? fallbackProtocol : 0, std::memory_order_relaxed);
 }
 
 bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
