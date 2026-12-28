@@ -34,7 +34,7 @@ function main(target)
     local packed = path.join("bin", mod:name())
     local runtime = path.join(root, "runtime")
     local site = path.join(runtime, "site-packages")
-    local archive = "bin/EndWeaveClientRuntime-win-x64.zip"
+    local archive = "bin/EndWeaveClientRuntime-windows-x64.zip"
     local packages = path.join("build/windows", "packages", get_config("python_version"))
     local files = table.join({"xmake.lua", "xmake/windows.lua", "manifest.json", "requirements.txt",
         mod:targetfile(), embed:targetfile(), binding:targetfile()}, os.files("python/**.py"))

@@ -18,7 +18,7 @@ jobs:
         include:
           - platform: win-x64
             runner: windows-2025
-            package: EndWeaveClientRuntime-win-x64.zip
+            package: EndWeaveClientRuntime-windows-x64.zip
           - platform: android-arm64
             runner: ubuntu-24.04
             package: EndWeaveClientRuntime-android-arm64.mcmod

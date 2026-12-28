@@ -20,7 +20,7 @@ preserve = [
 
 [[variants."".assets]]
 type = "zip"
-urls = ["https://{{id}}/releases/download/v{{version}}/EndWeaveClientRuntime-win-x64.zip"]
+urls = ["https://{{id}}/releases/download/v{{version}}/EndWeaveClientRuntime-windows-x64.zip"]
 place = [{ src = "", dest = "mods/EndWeaveClientRuntime/" }]
 
 [[variants.""]]
