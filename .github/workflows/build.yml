@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }} Release
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win-x64
+            runner: windows-2025
+            package: EndWeaveClientRuntime-win-x64.zip
+          - platform: android-arm64
+            runner: ubuntu-24.04
+            package: EndWeaveClientRuntime-android-arm64.mcmod
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14.6'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        if: runner.os == 'Windows'
+        with:
+          xmake-version: '3.1.2'
+      - uses: ZhongRuoyu/setup-llvm@v0
+        if: runner.os == 'Windows'
+        with:
+          llvm-version: 22
+      - name: Build Windows and test sessions
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pins = Get-Content upstream.json -Raw | ConvertFrom-Json
+          $wheel = $pins.windows_wheel
+          Invoke-WebRequest "https://github.com/EndstoneMC/endweave/releases/download/v$($pins.endweave)/$wheel" -OutFile $wheel
+          if ((Get-FileHash $wheel).Hash -ne $pins.windows_wheel_sha256) { throw "Windows wheel SHA-256 mismatch" }
+          xmake repo -u
+          xmake f -y -p windows -a x64 -m release --wheel=$wheel
+          xmake -y
+          ./tests/desktop.ps1 -Wheel (Resolve-Path $wheel).Path
+
+      - uses: actions/setup-java@v5
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build Android
+        if: runner.os == 'Linux'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-28" "build-tools;37.0.0" "ndk;28.2.13676358"
+          pwsh -File ./build.ps1 -Configuration Release
+
+      - name: Check package against lip.toml
+        run: python tests/package.py ${{ matrix.platform }} bin/${{ matrix.package }}
+      - uses: actions/upload-artifact@v7
+        with:
+          path: bin/${{ matrix.package }}
+          archive: false
+          if-no-files-found: error
