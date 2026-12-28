@@ -53,21 +53,15 @@ jobs:
             echo "Downloading $name"
             gh api "$url" > "release-assets/$name"
           done
-      - name: Generate SHA256SUMS
-        working-directory: release-assets
-        run: |
-          ls -lh
-          sha256sum EndWeaveClientRuntime-win-x64.zip EndWeaveClientRuntime-android-arm64.mcmod > SHA256SUMS.txt
-          cat SHA256SUMS.txt
       - name: Create GitHub Draft Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          ls -lh release-assets
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --generate-notes \
             --title "$GITHUB_REF_NAME" \
             release-assets/EndWeaveClientRuntime-win-x64.zip \
-            release-assets/EndWeaveClientRuntime-android-arm64.mcmod \
-            release-assets/SHA256SUMS.txt
+            release-assets/EndWeaveClientRuntime-android-arm64.mcmod
