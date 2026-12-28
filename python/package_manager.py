@@ -222,12 +222,16 @@ class PackageManager:
         if self.installed_wheel is None:
             return []
         try:
-            from endweave._pipeline import supported_versions
-            from endweave.protocol.version import get_protocol
+            from endweave._pipeline import Translator
+            from endweave.protocol.version import get_protocols
 
             out = []
-            for proto in sorted(supported_versions()):
-                out.append({"protocol": int(proto), "name": get_protocol(proto).name})
+            for pv in get_protocols():
+                try:
+                    Translator(pv.version, pv.version)
+                except ValueError:
+                    continue
+                out.append({"protocol": int(pv.version), "name": pv.name})
             return out
         except Exception:
             return []

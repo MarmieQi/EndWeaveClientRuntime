@@ -29,6 +29,7 @@ class PacketAdapter:
         self.scheduler = scheduler
         self.plugin = None
         self.peer = None
+        self._can_translate_cache = {}
 
     def close(self):
         if self.peer is not None:
@@ -54,23 +55,27 @@ class PacketAdapter:
     def can_translate(self, protocol):
         if self.activate is None or protocol <= 0 or protocol == self.client_protocol:
             return False
-        from endweave._pipeline import supported_versions
-        supported = supported_versions()
-        return protocol in supported and self.client_protocol in supported
+        cached = self._can_translate_cache.get(protocol)
+        if cached is not None:
+            return cached
+        from endweave._pipeline import Translator
+        try:
+            Translator(self.client_protocol, protocol)
+            ok = True
+        except ValueError:
+            ok = False
+        self._can_translate_cache[protocol] = ok
+        return ok
 
     def max_supported(self):
         if self.activate is None:
             return None
-        from endweave._pipeline import supported_versions
-        from endweave.protocol.version import get_protocol
-        supported = supported_versions()
-        if not supported or self.client_protocol not in supported:
+        from endweave.protocol.version import get_protocols
+        carried = [v for v in get_protocols() if v.version > self.client_protocol and self.can_translate(v.version)]
+        if not carried:
             return None
-        highest = max(supported)
-        if highest <= self.client_protocol:
-            return None
-        name = get_protocol(highest).name
-        return (highest, name.split("-", 1)[0])
+        highest = max(carried, key=lambda v: v.version)
+        return (highest.version, highest.name.split("-", 1)[0])
 
     def begin(self, protocol, packet_id, payload):
         self.close()
