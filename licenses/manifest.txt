@@ -1,0 +1,16 @@
+android/bzip2.txt
+android/libcxx.txt
+android/libffi.txt
+common/bedrock-protocol.txt
+common/nanobind.txt
+common/openssl.txt
+common/robin-map.txt
+common/zlib.txt
+common/zstd.txt
+windows/fmt.txt
+windows/imgui.txt
+windows/leveldb.txt
+windows/LeviLamina-GPL.txt
+windows/LeviLamina-LGPL.txt
+windows/nlohmann-json.txt
+windows/snappy.txt
