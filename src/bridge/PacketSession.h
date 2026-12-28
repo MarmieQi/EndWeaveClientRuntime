@@ -24,6 +24,7 @@ public:
         exchange = callback;
         requestNetworkSettings = handshakeId;
     }
+    bool isHandshakeFrame(std::string_view frame) const;
     bool needsIdentity() const { return active && !failed && !identityBound; }
     void bindIdentity(PlayerUuid uuid);
     PacketResult handle(void* peer, bool outbound, std::string_view frame, std::string& replacement);

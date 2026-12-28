@@ -6,6 +6,7 @@
 #include "bridge/MenuVisibility.h"
 #include <memory>
 #include "Embed.h"
+#include "android/net/ProbeTransport.h"
 #include "android/ui/AndroidUiBridge.h"
 #include "bridge/WorldTick.h"
 #include "bridge/Hook.h"
@@ -79,6 +80,7 @@ void* openLibrary(const char* name) {
 EXPORT bool PLMod_Load(JavaVM* vm, const PLModInfo* info) {
     try {
         jvm = vm;
+        ew::android::net::setJavaVm(vm);
         root = info->mod_root_path;
         cache = codeCache(vm);
         fs::create_directories(cache);

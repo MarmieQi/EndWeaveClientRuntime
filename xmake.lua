@@ -68,12 +68,15 @@ target("EndWeaveClientRuntime")
     add_files(
         "src/windows/memory_operators.cpp",
         "src/windows/entry.cpp",
+        "src/windows/net/ProbeTransport.cpp",
         "src/windows/ui/OverlayRenderer.cpp",
         "src/windows/ui/EndWeaveOverlay.cpp",
-        "src/bridge/PacketSession.cpp"
+        "src/bridge/PacketSession.cpp",
+        "src/bridge/ProbeProtocol.cpp",
+        "src/bridge/ServerProbe.cpp"
     )
     add_packages("levilamina", "imgui")
-    add_syslinks("d3d11", "d3d12", "dxgi", "comdlg32", "shell32", "user32")
+    add_syslinks("d3d11", "d3d12", "dxgi", "comdlg32", "shell32", "user32", "winhttp")
 
 target("ew_embed")
     set_kind("shared")

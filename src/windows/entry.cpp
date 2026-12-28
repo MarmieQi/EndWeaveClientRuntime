@@ -45,6 +45,7 @@
 
 #include "src/Embed.h"
 #include "src/bridge/PacketSession.h"
+#include "src/bridge/ServerProbe.h"
 #include "src/windows/ui/EndWeaveOverlay.h"
 #include "src/windows/ui/OverlayRenderer.h"
 
@@ -108,6 +109,7 @@ std::mutex                gTickGate;
 bool                      gTickActive{false};
 std::mutex                gNetGate;
 ew::bridge::PacketSession gSession;
+ew::bridge::ServerProbe   gProbe;
 int                       gLocalProtocol{0};
 int                       gMaxRealmsProtocol{0};
 std::string               gMaxRealmsVersion;
@@ -184,6 +186,7 @@ std::int64_t detourClientJoinFlowStep1(void* flow) {
     }
     const int realProtocol = gameInfo->protocol;
     bool      shouldBypass = false;
+    gProbe.cancel();
     {
         std::lock_guard lock(gNetGate);
         shouldBypass = gSession.selectFriend(
@@ -337,6 +340,7 @@ void* detourRealmsRequestSend(void* self, void* ret, void* auth) {
     const bool enabled = gEnableRealms.load(std::memory_order_relaxed);
     const auto& path = *reinterpret_cast<const std::string*>(static_cast<const char*>(self) + 120);
     if (path.find("/join") != std::string::npos) {
+        gProbe.cancel();
         {
             std::lock_guard lock(gNetGate);
             gSession.selectServer(gMaxRealmsProtocol, enabled);
@@ -577,15 +581,21 @@ LL_TYPE_INSTANCE_HOOK(
     ::std::function<void(::World::JoinServerWorldResult)>                           onErrorCallback
 ) {
     auto world = this->mExternalServerWorldList.getWorld(id);
+    const bool enabled  = gEnableExternal.load(std::memory_order_relaxed);
+    const int  reported = world ? (*world->mExternalServer).protocol : 0;
+    const int  fallback = gFallbackProtocol.load(std::memory_order_relaxed);
+    if (enabled && reported <= 0 && world) {
+        gProbe.start(*world->mExternalServer->address, world->mExternalServer->port);
+    } else {
+        gProbe.cancel();
+    }
     {
         std::lock_guard lock(gNetGate);
-        const bool enabled  = gEnableExternal.load(std::memory_order_relaxed);
-        const int  reported = world ? (*world->mExternalServer).protocol : 0;
-        const int  fallback = gFallbackProtocol.load(std::memory_order_relaxed);
-        const int  selected = gSession.selectExternal(reported, fallback, enabled);
-        if (enabled && reported <= 0 && selected > 0) {
+        const int selected = gSession.selectExternal(reported, fallback, enabled);
+        if (enabled && reported <= 0 && world) {
             EndWeaveClientMod::getInstance().getSelf().getLogger().info(
-                "External server reported protocol=0; using fallback protocol={}", selected
+                "External server reported protocol=0 ({}:{}); probing async (fallback={})",
+                *world->mExternalServer->address, world->mExternalServer->port, selected
             );
         }
     }
@@ -604,6 +614,20 @@ LL_TYPE_INSTANCE_HOOK(
     ::Compressibility          compressible
 ) {
     ensureDestructorHookFromVtable(this);
+    bool isHandshake = false;
+    {
+        std::lock_guard lock(gNetGate);
+        isHandshake = gSession.isHandshakeFrame(data);
+    }
+    if (isHandshake) {
+        if (const int probed = gProbe.resolve(1200); probed > 0) {
+            std::lock_guard lock(gNetGate);
+            gSession.selectExternal(probed, 0, gEnableExternal.load(std::memory_order_relaxed));
+            EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+                "External server probed: protocol={}", probed
+            );
+        }
+    }
     std::string  translated;
     PacketResult result;
     {
@@ -792,6 +816,7 @@ bool EndWeaveClientMod::disable() {
         std::lock_guard lock(gTickGate);
         gTickActive = false;
     }
+    gProbe.cancel();
     {
         std::lock_guard lock(gNetGate);
         gSession.reset();

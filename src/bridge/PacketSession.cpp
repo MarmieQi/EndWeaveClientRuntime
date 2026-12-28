@@ -46,6 +46,15 @@ bool PacketSession::selectFriend(int protocol, int local, bool enabled, decltype
     return translate;
 }
 
+bool PacketSession::isHandshakeFrame(std::string_view frame) const {
+    if (requestNetworkSettings <= 0 || frame.empty()) return false;
+    const auto first = static_cast<unsigned char>(frame.front());
+    const std::size_t prefix = (first & 128) ? 2 : 1;
+    if (frame.size() < prefix || (prefix == 2 && (frame[1] & 128))) return false;
+    const int id = (first & 127) | (prefix == 2 ? (frame[1] & 7) << 7 : 0);
+    return id == requestNetworkSettings;
+}
+
 PacketResult PacketSession::handle(void* peer, bool outbound, std::string_view frame, std::string& replacement) {
     if (!exchange || frame.empty() || (!outbound && active != peer)) return PacketResult::Pass;
     // The Bedrock packet header has a 10-bit id and two 2-bit subclient fields.

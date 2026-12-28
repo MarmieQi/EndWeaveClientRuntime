@@ -4,6 +4,7 @@
 #include "Network.h"
 #include "Hook.h"
 #include "PacketSession.h"
+#include "ServerProbe.h"
 #include "specs/Client.h"
 #include <atomic>
 #include <mutex>
@@ -21,7 +22,10 @@ using Receive = Status (*)(void*, std::string&, const void*);
 using Destroy = void (*)(void*);
 // Android ABI prefixes from NetworkWorldInfo and ServerWorldJoiner.h.
 enum class ServerType : int { ThirdParty, ExternalServer, ExperienceServer };
-struct ExternalPrefix { int id, port, protocol; };
+struct ExternalPrefix {
+    int id, port, protocol, players, maxPlayers;
+    std::string name, title, version, address;
+};
 struct RemotePrefix { std::string name, worldName; int gameType, protocol; };
 using JoinWorld = void (*)(void*, const char*, ServerType, void*, void*, void*, void*);
 using JoinFlowStep1 = void (*)(void*);
@@ -36,10 +40,11 @@ using RequestHeader = void* (*)(void*, const std::string&, const std::string&, b
 
 Hook sender, receiver, destructor, joiner, joinFlowHook, realmsSendHook, requestHeaderHook;
 PacketSession session;
+ServerProbe probe;
 const void* (*playerIdentity)(const void*);
 PlayerUuid (*clientUuid)(const void*);
 std::mutex gate;
-std::size_t externalProtocol, remoteProtocol;
+std::size_t externalPort, externalProtocol, externalAddress, remoteProtocol;
 std::size_t joinContextOffset, gameInfoProtocolOffset, realmsUrlOffset;
 int localProtocol{};
 decltype(&ew_can_translate) canTranslate{};
@@ -66,6 +71,7 @@ void joinFlowStep1(void* self) {
                 auto* ptr = reinterpret_cast<int*>(static_cast<char*>(gameInfo) + gameInfoProtocolOffset);
                 int realProto = *ptr;
                 bool translate;
+                probe.cancel();
                 {
                     std::lock_guard lock(gate);
                     translate = session.selectFriend(realProto, localProtocol,
@@ -96,6 +102,7 @@ RealmsSendRet realmsSend(void* self, const std::string& auth) {
         const auto& url = *reinterpret_cast<const std::string*>(
             static_cast<const char*>(self) + realmsUrlOffset);
         if (url.find("/join") != std::string::npos) {
+            probe.cancel();
             {
                 std::lock_guard lock(gate);
                 session.selectServer(maxRealmsProtocol, active);
@@ -136,16 +143,34 @@ void joinWorld(void* self, const char* world, ServerType type, void* target,
                void* completed, void* cancelled, void* error) {
     const bool enabled = enableExternal.load(std::memory_order_relaxed);
     int protocol{};
+    int extPort{};
+    std::string extAddr;
     if (enabled) {
         switch (type) {
-        case ServerType::ExternalServer:
+        case ServerType::ExternalServer: {
             std::memcpy(&protocol, world + externalProtocol, sizeof protocol);
+            if (protocol <= 0) {
+                std::memcpy(&extPort, world + externalPort, sizeof extPort);
+                const auto& address = *reinterpret_cast<const std::string*>(world + externalAddress);
+                if (extPort > 0 && extPort <= 65535 && !address.empty() && address.size() <= 253) {
+                    extAddr = address;
+                    probe.start(extAddr, extPort);
+                } else {
+                    probe.cancel();
+                }
+            } else {
+                probe.cancel();
+            }
             break;
+        }
         case ServerType::ThirdParty:
         case ServerType::ExperienceServer:
+            probe.cancel();
             std::memcpy(&protocol, world + remoteProtocol, sizeof protocol);
             break;
         }
+    } else {
+        probe.cancel();
     }
     int selected{};
     {
@@ -155,10 +180,10 @@ void joinWorld(void* self, const char* world, ServerType type, void* target,
         selected = session.selectExternal(protocol, fallback, enabled);
     }
     if (enabled) {
-        if (protocol <= 0 && selected > 0) {
+        if (protocol <= 0 && !extAddr.empty()) {
             __android_log_print(ANDROID_LOG_INFO, "EWClient",
-                                "NetworkWorldInfo type=%d protocol=0 -> fallback=%d",
-                                static_cast<int>(type), selected);
+                                "NetworkWorldInfo type=%d protocol=0 (%s:%d) -> probing async (fallback=%d)",
+                                static_cast<int>(type), extAddr.c_str(), extPort, selected);
         } else {
             __android_log_print(ANDROID_LOG_INFO, "EWClient", "NetworkWorldInfo type=%d protocol=%d",
                                 static_cast<int>(type), protocol);
@@ -168,6 +193,19 @@ void joinWorld(void* self, const char* world, ServerType type, void* target,
 }
 
 void send(void* peer, const std::string& frame, int reliability, int compression) {
+    bool isHandshake = false;
+    {
+        std::lock_guard lock(gate);
+        isHandshake = session.isHandshakeFrame(frame);
+    }
+    if (isHandshake) {
+        if (const int probed = probe.resolve(1200); probed > 0) {
+            std::lock_guard lock(gate);
+            session.selectExternal(probed, 0, enableExternal.load(std::memory_order_relaxed));
+            __android_log_print(ANDROID_LOG_INFO, "EWClient",
+                                "External server probed: protocol=%d", probed);
+        }
+    }
     std::string translated;
     PacketResult result;
     {
@@ -225,7 +263,9 @@ bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
                    decltype(&ew_can_translate) canTranslateFn,
                    decltype(&ew_max_supported) maxSupportedFn) {
     if (!client.externalServer || !client.remoteServer) return false;
+    externalPort = client.externalServer + offsetof(ExternalPrefix, port);
     externalProtocol = client.externalServer + offsetof(ExternalPrefix, protocol);
+    externalAddress = client.externalServer + offsetof(ExternalPrefix, address);
     remoteProtocol = client.remoteServer + offsetof(RemotePrefix, protocol);
     joinContextOffset = client.joinContextOffset;
     gameInfoProtocolOffset = client.gameInfoProtocolOffset;
@@ -280,6 +320,7 @@ bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
 }
 
 bool detachNetwork() {
+    probe.cancel();
     {
         std::lock_guard lock(gate);
         session.reset();

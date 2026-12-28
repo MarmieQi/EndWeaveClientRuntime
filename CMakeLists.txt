@@ -29,6 +29,9 @@ add_library(ewclient SHARED
     src/bridge/WorldTick.cpp
     src/bridge/Network.cpp
     src/bridge/PacketSession.cpp
+    src/bridge/ProbeProtocol.cpp
+    src/bridge/ServerProbe.cpp
+    src/android/net/ProbeTransport.cpp
     src/android/ui/AndroidUiBridge.cpp
 )
 include(cmake/AndroidUi.cmake)
