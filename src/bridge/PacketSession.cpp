@@ -31,7 +31,7 @@ void replace(void* ctx, int id, const char* payload, std::size_t size) {
 }
 
 bool PacketSession::selectFriend(int protocol, int local, bool enabled, decltype(&ew_can_translate) canTranslate) {
-    const bool translate = enabled && protocol > 0 && protocol != local && canTranslate(protocol);
+    const bool translate = enabled && protocol > 0 && protocol != local && canTranslate && canTranslate(protocol);
     selectServer(protocol, translate);
     return translate;
 }
