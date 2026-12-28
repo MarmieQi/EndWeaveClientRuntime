@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-tag:
+    name: Verify Tag Version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check tag matches lip.toml version
+        run: |
+          python3 - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          version = tomllib.loads(Path("lip.toml").read_text(encoding="utf-8"))["version"]
+          expected = f"v{version}"
+          if tag != expected:
+              raise SystemExit(f"Tag {tag!r} does not match lip.toml version {expected!r}")
+          print(f"Verified release tag: {tag}")
+          PY
+
+  build:
+    needs: verify-tag
+    uses: ./.github/workflows/build.yml
+
+  release:
+    name: Create Draft Release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        working-directory: release-assets
+        run: |
+          ls -lh
+          sha256sum EndWeaveClientRuntime-win-x64.zip EndWeaveClientRuntime-android-arm64.mcmod > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create GitHub Draft Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --generate-notes \
+            --title "$GITHUB_REF_NAME" \
+            release-assets/EndWeaveClientRuntime-win-x64.zip \
+            release-assets/EndWeaveClientRuntime-android-arm64.mcmod \
+            release-assets/SHA256SUMS.txt
