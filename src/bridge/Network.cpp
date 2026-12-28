@@ -54,8 +54,7 @@ std::atomic<bool> enableRealms{true};
 void joinFlowStep1(void* self) {
     int* protoPtr = nullptr;
     int savedProto = 0;
-    if (enableXboxFriend.load(std::memory_order_relaxed) &&
-        self && joinContextOffset && gameInfoProtocolOffset) {
+    if (self && joinContextOffset && gameInfoProtocolOffset) {
         void* joinCtx = nullptr;
         std::memcpy(&joinCtx, static_cast<const char*>(self) + joinContextOffset, sizeof joinCtx);
         if (joinCtx) {
@@ -65,11 +64,13 @@ void joinFlowStep1(void* self) {
             if (gameInfo) {
                 auto* ptr = reinterpret_cast<int*>(static_cast<char*>(gameInfo) + gameInfoProtocolOffset);
                 int realProto = *ptr;
-                if (realProto > 0 && realProto != localProtocol && canTranslate && canTranslate(realProto)) {
-                    {
-                        std::lock_guard lock(gate);
-                        session.selectServer(realProto);
-                    }
+                bool translate;
+                {
+                    std::lock_guard lock(gate);
+                    translate = session.selectFriend(realProto, localProtocol,
+                        enableXboxFriend.load(std::memory_order_relaxed), canTranslate);
+                }
+                if (translate) {
                     __android_log_print(ANDROID_LOG_INFO, "EWClient",
                                         "Xbox friend join: target protocol=%d", realProto);
                     protoPtr = ptr;
@@ -90,17 +91,19 @@ void joinFlowStep1(void* self) {
 RealmsSendRet realmsSend(void* self, const std::string& auth) {
     const bool active = enableRealms.load(std::memory_order_relaxed) &&
                         self && realmsUrlOffset && maxRealmsProtocol > localProtocol;
-    if (active) {
+    if (self && realmsUrlOffset) {
         const auto& url = *reinterpret_cast<const std::string*>(
             static_cast<const char*>(self) + realmsUrlOffset);
         if (url.find("/join") != std::string::npos) {
             {
                 std::lock_guard lock(gate);
-                session.selectServer(maxRealmsProtocol);
+                session.selectServer(maxRealmsProtocol, active);
             }
-            __android_log_print(ANDROID_LOG_INFO, "EWClient",
-                                "Realms join request (%s): target protocol=%d (%s)",
-                                url.c_str(), maxRealmsProtocol, maxRealmsVersion.c_str());
+            if (active) {
+                __android_log_print(ANDROID_LOG_INFO, "EWClient",
+                                    "Realms join request (%s): target protocol=%d (%s)",
+                                    url.c_str(), maxRealmsProtocol, maxRealmsVersion.c_str());
+            }
         }
     }
     struct ScopeGuard {
@@ -130,8 +133,9 @@ void* requestHeader(void* builder, const std::string& key, const std::string& va
 
 void joinWorld(void* self, const char* world, ServerType type, void* target,
                void* completed, void* cancelled, void* error) {
-    if (enableExternal.load(std::memory_order_relaxed)) {
-        int protocol{};
+    const bool enabled = enableExternal.load(std::memory_order_relaxed);
+    int protocol{};
+    if (enabled) {
         switch (type) {
         case ServerType::ExternalServer:
             std::memcpy(&protocol, world + externalProtocol, sizeof protocol);
@@ -141,12 +145,12 @@ void joinWorld(void* self, const char* world, ServerType type, void* target,
             std::memcpy(&protocol, world + remoteProtocol, sizeof protocol);
             break;
         }
-        {
-            std::lock_guard lock(gate);
-            session.selectServer(protocol);
-        }
         __android_log_print(ANDROID_LOG_INFO, "EWClient", "NetworkWorldInfo type=%d protocol=%d",
                             static_cast<int>(type), protocol);
+    }
+    {
+        std::lock_guard lock(gate);
+        session.selectServer(protocol);
     }
     reinterpret_cast<JoinWorld>(joiner.original)(self, world, type, target, completed, cancelled, error);
 }

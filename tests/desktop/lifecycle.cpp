@@ -31,8 +31,7 @@ int main(int argc, char** argv) {
     assert(check(("handshake_id = " + std::to_string(handshake)).c_str()));
     assert(!session.needsIdentity());
     const int client = std::stoi(argv[4]);
-    auto native = [&](int target) {
-        session.selectServer(target);
+    auto expectNative = [&] {
         output = "untouched";
         assert(session.handle(&other, true, request, output) == Pass);
         assert(session.handle(&other, true, "\x01login"sv, output) == Pass);
@@ -43,7 +42,22 @@ int main(int argc, char** argv) {
         assert(check("assert client_host.network.peer is None"));
         session.close(&other);
     };
+    auto native = [&](int target) {
+        session.selectServer(target);
+        expectNative();
+    };
     for (int target : {0, -1, client, 999999}) native(target);
+    const int remote = client == 2225 ? 2259 : 2225;
+    for (int target : {0, -1, client, 999999, remote}) {
+        assert(session.selectFriend(remote, client, true, ew_can_translate));
+        // Cancel before handshake, then start a native or disabled friend join.
+        assert(!session.selectFriend(target, client, target != remote, ew_can_translate));
+        expectNative();
+    }
+    session.selectServer(remote);
+    session.selectServer(remote, false);
+    expectNative();
+    puts("Cancelled join: native friend and disabled joins cleared the pending protocol");
     assert(check("assert client_host.instance is None"));
     puts("Native: missing, negative, same and unsupported targets passed unchanged");
     if (client == 2225) {

@@ -30,6 +30,12 @@ void replace(void* ctx, int id, const char* payload, std::size_t size) {
 }
 }
 
+bool PacketSession::selectFriend(int protocol, int local, bool enabled, decltype(&ew_can_translate) canTranslate) {
+    const bool translate = enabled && protocol > 0 && protocol != local && canTranslate(protocol);
+    selectServer(protocol, translate);
+    return translate;
+}
+
 PacketResult PacketSession::handle(void* peer, bool outbound, std::string_view frame, std::string& replacement) {
     if (!exchange || frame.empty() || (!outbound && active != peer)) return PacketResult::Pass;
     // The Bedrock packet header has a 10-bit id and two 2-bit subclient fields.

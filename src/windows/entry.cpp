@@ -185,10 +185,9 @@ std::int64_t detourClientJoinFlowStep1(void* flow) {
     bool      shouldBypass = false;
     {
         std::lock_guard lock(gNetGate);
-        if (gEnableXboxFriend.load(std::memory_order_relaxed) && realProtocol > 0 && realProtocol != gLocalProtocol) {
-            shouldBypass = gCanTranslate && gCanTranslate(realProtocol);
-        }
-        gSession.selectServer(shouldBypass ? realProtocol : 0);
+        shouldBypass = gSession.selectFriend(
+            realProtocol, gLocalProtocol, gEnableXboxFriend.load(std::memory_order_relaxed), gCanTranslate
+        );
     }
     if (!shouldBypass) {
         return orig(flow);
@@ -331,22 +330,26 @@ thread_local bool gInRealmsRequest{false};
 
 void* detourRealmsRequestSend(void* self, void* ret, void* auth) {
     auto orig = reinterpret_cast<void* (*)(void*, void*, void*)>(gRealmsSendOriginal);
-    if (!gEnableRealms.load(std::memory_order_relaxed) || gMaxRealmsProtocol <= gLocalProtocol || !self) {
+    if (gMaxRealmsProtocol <= gLocalProtocol || !self) {
         return orig(self, ret, auth);
     }
+    const bool enabled = gEnableRealms.load(std::memory_order_relaxed);
     const auto& path = *reinterpret_cast<const std::string*>(static_cast<const char*>(self) + 120);
     if (path.find("/join") != std::string::npos) {
         {
             std::lock_guard lock(gNetGate);
-            gSession.selectServer(gMaxRealmsProtocol);
+            gSession.selectServer(gMaxRealmsProtocol, enabled);
         }
-        EndWeaveClientMod::getInstance().getSelf().getLogger().info(
-            "Realms join request ({}): target protocol={} ({})",
-            path,
-            gMaxRealmsProtocol,
-            gMaxRealmsVersion
-        );
+        if (enabled) {
+            EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+                "Realms join request ({}): target protocol={} ({})",
+                path,
+                gMaxRealmsProtocol,
+                gMaxRealmsVersion
+            );
+        }
     }
+    if (!enabled) return orig(self, ret, auth);
     struct ScopeGuard {
         bool prev;
         ScopeGuard() : prev(gInRealmsRequest) { gInRealmsRequest = true; }

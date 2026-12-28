@@ -14,7 +14,11 @@ struct PlayerUuid {
 
 class PacketSession {
 public:
-    void selectServer(int protocol) { selectedProtocol = protocol; }
+    // A new join supersedes any attempt cancelled before its handshake.
+    void selectServer(int protocol, bool enabled = true) {
+        selectedProtocol = enabled ? protocol : 0;
+    }
+    bool selectFriend(int protocol, int local, bool enabled, decltype(&ew_can_translate) canTranslate);
     void bind(decltype(&ew_packet) callback, int handshakeId) {
         exchange = callback;
         requestNetworkSettings = handshakeId;
