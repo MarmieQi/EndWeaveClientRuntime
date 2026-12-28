@@ -39,12 +39,20 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     steps:
-      - uses: actions/download-artifact@v7
-        with:
-          path: release-assets
-          merge-multiple: true
+      - name: Download raw release artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release-assets
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | [.name, .archive_download_url] | @tsv' |
+          while IFS=$'\t' read -r name url; do
+            echo "Downloading $name"
+            gh api "$url" > "release-assets/$name"
+          done
       - name: Generate SHA256SUMS
         working-directory: release-assets
         run: |
