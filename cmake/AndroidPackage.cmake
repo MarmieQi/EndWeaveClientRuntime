@@ -25,8 +25,14 @@ add_custom_command(OUTPUT "${runtime_zip}"
     VERBATIM
 )
 
-file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/manifest.json" CONTENT
-"{\"type\":\"preload-native\",\"name\":\"${PROJECT_NAME}\",\"author\":\"MarmieQi\",\"version\":\"${PROJECT_VERSION}\",\"entry\":\"$<TARGET_FILE_NAME:ewclient>\"}\n")
+file(READ "${PROJECT_SOURCE_DIR}/manifest.json" mod_manifest)
+string(JSON android_manifest REMOVE "${mod_manifest}" platform)
+string(JSON android_manifest SET "${android_manifest}" type [["preload-native"]])
+set(modName "${PROJECT_NAME}")
+set(modFile "$<TARGET_FILE_NAME:ewclient>")
+set(modVersion "${PROJECT_VERSION}")
+string(CONFIGURE "${android_manifest}" android_manifest)
+file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/manifest.json" CONTENT "${android_manifest}\n")
 install(TARGETS ewclient LIBRARY DESTINATION .)
 install(TARGETS embed _python LIBRARY DESTINATION native)
 install(FILES "${PROJECT_BINARY_DIR}/manifest.json" "${runtime_zip}" DESTINATION .)

@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 3.28)
-project(EndWeaveClientRuntime VERSION 0.1.0 LANGUAGES C CXX)
+project(EndWeaveClientRuntime VERSION 26.60.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS upstream.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS manifest.json upstream.json)
 file(READ "${CMAKE_SOURCE_DIR}/upstream.json" pins)
 include(cmake/AndroidDependencies.cmake)
 

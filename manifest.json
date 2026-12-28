@@ -1,0 +1,9 @@
+{
+  "name": "${modName}",
+  "entry": "${modFile}",
+  "version": "${modVersion}",
+  "type": "native",
+  "platform": "${modPlatform}",
+  "description": "基岩版客户端跨版本联机模组 / Client-side cross-version multiplayer for Minecraft Bedrock",
+  "author": "Cat66"
+}

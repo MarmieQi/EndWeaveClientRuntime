@@ -1,20 +1,25 @@
 # EndWeaveClientRuntime
 
-Minecraft 基岩版的 EndWeave 客户端宿主。只加载 EndWeave，不提供通用 Endstone 插件环境。Windows 和 Android 共用协议会话、玩家身份绑定、Python 宿主、包管理与翻译资源。
+**基岩版客户端跨版本联机模组**
+
+基于 [EndWeave](https://github.com/EndstoneMC/endweave)，让 Minecraft 基岩版客户端能够加入不同协议版本的服务器，无需频繁切换游戏版本。
+
+支持 Windows 和 Android。
 
 ## 安装和更新
 
-退出游戏后安装。手动部署时，将下表中的模组目录放到对应实例的 `mods/EndWeaveClientRuntime/`，确保下一层就是 `manifest.json`。Android 也可以直接导入构建生成的 `.mcmod`。
+当前宿主适配基岩版 26.60 系列。可加入的服务器版本取决于 EndWeave 支持的协议范围，可在游戏主菜单点击悬浮按钮查看。
 
-| 平台 | 模组目录 | wheel 来源 |
+退出游戏后，按平台安装。两个安装包都已包含 Python 和 EndWeave。
+
+| 平台 | 安装方式 | EndWeave 来源 |
 | --- | --- | --- |
-| Windows x64 | `bin/windows/EndWeaveClientRuntime/` | [EndstoneMC 官方发布](https://github.com/EndstoneMC/endweave/releases) 的 Windows x64 兼容包 |
-| Android ARM64 | `bin/android/EndWeaveClientRuntime/` | [MarmieQi 第三方构建](https://github.com/MarmieQi/endweave/releases) 的 Android ARM64 兼容包 |
+| Windows x64 | 将 `EndWeaveClientRuntime-win-x64.zip` 解压到实例的 `mods/EndWeaveClientRuntime/`，确保该目录下直接包含 `manifest.json` | [EndstoneMC 官方发布](https://github.com/EndstoneMC/endweave/releases) |
+| Android ARM64 | 用 LeviLauncher 导入 `EndWeaveClientRuntime-android-arm64.mcmod` | [MarmieQi 第三方构建](https://github.com/MarmieQi/endweave/releases) |
 
-- 更新宿主时保留 `data/`，其中包括 EndWeave 的 `config.toml` 和客户端的 `runtime_ui.json`。需要沿用已安装版本时也保留原来的 wheel。
-- 单独更新 EndWeave 时，可从主菜单下载或导入，重启游戏生效。手动操作时退出游戏，在 `plugins/` 中只保留一个兼容的 `endstone_endweave-*.whl`。无需解压或重新编译宿主。没有 wheel 时不启用翻译。
-- 旧版的 `endweave.zip` 和独立的 `_pipeline.so`、`_pipeline.pyd` 已停用。当前原生扩展随 wheel 分发。两端的 wheel 不能互换。
-- 悬浮入口仅在主菜单显示。语言默认跟随游戏，可手动选择简体中文、繁体中文、英语、日语、俄语或巴西葡萄牙语。未识别的语言使用英语。
+- **更新宿主**时保留 `data/` 中的 `config.toml` 和 `runtime_ui.json`。如需沿用现有 EndWeave 版本，请保留对应的 wheel。
+- **更新 EndWeave** 时，在主菜单下载或导入插件包，重启游戏生效。手动安装时，退出游戏后在 `plugins/` 中只保留一个适用于当前平台的 `endstone_endweave-*.whl`。无需解压。
+- **界面语言**默认跟随游戏，支持简体中文、繁体中文、英语、日语、俄语和巴西葡萄牙语。其他语言默认使用英语。
 
 ## 开发环境
 
@@ -29,46 +34,36 @@ xmake f -p windows -a x64 -m release
 xmake
 ~~~
 
-首次配置后直接运行 `xmake`。默认目标编译三个原生目标，并由 [Xmake 打包模块](xmake/windows.lua) 组装嵌入式 CPython、依赖、宿主源码、清单和 wheel。发布包为 `bin/EndWeaveClientRuntime-win-x64.zip`。仅编译主 DLL 可运行 `xmake build EndWeaveClientRuntime`。
-
-默认打包时从 EndstoneMC 最新 Release 选择 Windows x64 ABI3 wheel。增量构建无需重新打包时不查询 Release。若要指定本地文件，可使用以下命令。该选项会保存在 Xmake 配置中，恢复自动选择可用 `xmake f --wheel=`。
+首次配置后直接运行 `xmake`。默认从 EndstoneMC 最新 Release 下载 Windows x64 ABI3 wheel。指定本地 wheel 的配置会保留，使用 `xmake f --wheel=` 恢复自动选择。
 
 ~~~powershell
 xmake f --wheel=build/cache/windows/endstone_endweave-0.7.0-cp312-abi3-win_amd64.whl
 xmake
 ~~~
 
-调试时用 `xmake f -m debug` 切换，发布前切回 `release` 并重新构建。两种模式共用 Windows 发布目录。
+调试时用 `xmake f -m debug`，发布前切回 `release`。仅编译主 DLL 可运行 `xmake build EndWeaveClientRuntime`。
 
 ### Android ARM64
 
 需要 CMake 3.28+、Ninja、JDK 21、Android SDK Platform 28、Build Tools 37.0.0 和 SDK 内的 NDK 28.2.13676358。设置 `JAVA_HOME` 和 `ANDROID_HOME`。SDK 根目录也可以通过 `-Sdk` 指定。
 
 ~~~powershell
-pwsh -File ./build.ps1
+pwsh -File ./build.ps1 -Configuration Release
 ~~~
 
-[build.ps1](build.ps1) 配置 NDK 工具链，由 [AndroidDependencies.cmake](cmake/AndroidDependencies.cmake) 准备依赖，再构建 CMake 的 `android_package` 目标。默认使用 `arm64-v8a`、API 28、静态 libc++ 和 `MinSizeRel`。可用 `-BuildTools`、`-NdkVersion` 指定已安装的工具版本。切换 NDK 时使用新的 CMake 构建目录。
+[build.ps1](build.ps1) 默认使用 `MinSizeRel`，目标为 `arm64-v8a`、API 28。可用 `-BuildTools` 和 `-NdkVersion` 指定工具版本。切换 NDK 时请使用新的构建目录。
 
-- 中间产物位于 `build/android/<Configuration>/`。例如 `-Configuration Debug` 的未剥离库位于 `build/android/Debug/`。安装包中的原生库会剥离调试符号。
-- [AndroidUi.cmake](cmake/AndroidUi.cmake) 编译 Java、运行 D8 并将 DEX 嵌入 `libewclient.so`。无需另装 APK。
-- [AndroidPackage.cmake](cmake/AndroidPackage.cmake) 使用 CMake 安装规则生成 `bin/EndWeaveClientRuntime-android-arm64.mcmod` 和手动安装目录。不同配置共用发布目录。
-- 在默认配置下仅重新编译宿主可运行 `cmake --build build/android/MinSizeRel --target ewclient`。更新 Python 文件或 wheel 后需要重新打包。
+## 模组清单与构建目录
 
-## 构建目录
+两端共用 [manifest.json](manifest.json) 模板。Windows 由 LeviBuildScript 的 `modpacker` 填入客户端信息，Android 由 CMake 设置 `preload-native` 入口。发布前保持 `xmake.lua`、`CMakeLists.txt` 和 [lip.toml](lip.toml) 中的宿主版本一致。
 
-| 路径 | 用途 |
+| 目录 | 用途 |
 | --- | --- |
-| `build/windows/x64/<mode>/` | Windows 原生编译产物及调试符号 |
-| `build/windows/packages/`、`build/windows/i18n/` | 按 Python 版本缓存的依赖和生成的语言表 |
-| `build/android/<Configuration>/` | Android 原生库、DEX、语言表和 Python 打包中间文件 |
-| `build/cache/windows/`、`build/cache/android/` | 各平台的 CPython 下载包和 EndWeave wheel |
-| `build/tests/desktop/`、`build/tests/resolve/`、`build/tests/i18n/` | 桌面生命周期、ARM64 解析和国际化测试产物 |
-| `build/.objs/`、`build/.deps/`、`build/.prelink/` | Xmake 和 LeviLamina 自动管理的中间文件 |
-| `deps/` | Android 的 CPython SDK 及 Preloader 头文件 |
-| `bin/` | 两端安装目录和发布包 |
+| `bin/` | 发布包及完整安装目录 `windows/EndWeaveClientRuntime/`、`android/EndWeaveClientRuntime/` |
+| `build/` | 构建中间产物、下载缓存和测试产物 |
+| `deps/` | Android 的 CPython SDK 和 Preloader 头文件 |
 
-清理单个平台时可以保留 `build/cache/` 复用下载。完整移除 `build/` 后需重新编译、生成测试产物，并可能重新下载依赖。显式指定的本地 wheel 请保存在构建目录外。游戏库样本和分析记录也应单独保存。
+手动部署 Windows 时使用完整安装目录。`bin/EndWeaveClientRuntime/` 仅包含原生打包产物。
 
 ## 运行机制
 
@@ -81,12 +76,9 @@ pwsh -File ./build.ps1
 
 两端都从游戏的连接流程获取信息，无需主动探测服务器。外部服或好友连接缺少有效目标协议、协议相同或不受支持时，走原生连接。Realms 有单独的版本协商逻辑，启用且本机协议低于 wheel 支持的最高协议时，在相关请求中使用该版本，并在加入时选择对应协议。
 
-- `src/bridge/PacketSession.cpp` 在握手时消费一次目标协议，双方协议不同且均受支持时才创建翻译会话。Windows 从游戏枚举获取握手包 ID，Android 通过包名匹配游戏的 getName 和 getId，解析 ID。
-- 两端在本地玩家世界 Tick 中读取 `UserEntityIdentifierComponent` 的客户端 UUID。共享层只在翻译会话中绑定一次，空 UUID 不绑定，断开或重新握手后清除旧身份。这里读取的是游戏客户端身份，代理服可能使用不同的玩家列表 UUID。
-- 宿主不再编译或链接 bedrock-protocol。协议转换仍由所安装的 EndWeave wheel 处理。
-- `src/embed.cpp` 管理解释器和回调。`python/client_host.py` 负责插件生命周期，`python/client_network.py` 适配数据包和玩家事件。世界 Tick 驱动调度器。
-- `python/wheel_loader.py` 检查包名、平台标签和入口，按 SHA-256 复用解压缓存。`python/package_manager.py` 管理下载、待生效操作和设置。
-- `src/i18n/lang/` 是双端共享文案，`generate.py` 检查键和占位符并生成 C++ 资源。
+- `src/bridge/PacketSession.cpp` 仅在双方协议不同且均受支持时建立翻译会话。没有安装 EndWeave 时不启用翻译。
+- 两端在世界 Tick 中读取本地玩家的客户端 UUID，每个翻译会话只绑定一次，断开或重新握手后清除。代理服的玩家列表可能使用不同的 UUID。
+- `src/embed.cpp` 管理 Python 解释器，`python/client_host.py` 管理插件生命周期，`python/client_network.py` 适配数据包和玩家事件。协议转换由 EndWeave 负责。
 
 ## 验证
 
@@ -106,9 +98,7 @@ Android 可用 `python -B tests/resolve.py <libminecraftpe.so 路径>` 离线检
 
 ## 致谢
 
-EndWeaveClientRuntime 的运行时设计灵感来自 [LiteLDev/LeviStone](https://github.com/LiteLDev/LeviStone)。LeviStone 让 Endstone 插件可以在使用 LeviLamina 的基岩版服务端上运行。受此启发，我们为 Windows 和 Android 基岩版客户端开发了专门加载 EndWeave 的运行环境。
-
-感谢以下项目及其贡献者：
+本项目的运行时设计灵感来自 [LeviStone](https://github.com/LiteLDev/LeviStone)。感谢以下项目及其贡献者。
 
 - [Endstone](https://github.com/EndstoneMC/endstone) 提供了宿主适配的插件 API。
 - [EndWeave](https://github.com/EndstoneMC/endweave) 负责基岩版跨版本协议转换。
@@ -116,10 +106,10 @@ EndWeaveClientRuntime 的运行时设计灵感来自 [LiteLDev/LeviStone](https:
 
 ## 版权与分发
 
-Copyright 2026 MarmieQi。宿主采用 [Apache-2.0](LICENSE)，署名见 [NOTICE](NOTICE)。MarmieQi 对从 LHolo 复用且拥有版权的部分在本宿主中单独授予 Apache-2.0 许可。LHolo 原项目的 GPL-3.0 授权保持不变。第三方代码和二进制沿用各自许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+Copyright © 2026 MarmieQi
 
-Windows 和 Android 打包时读取 [许可清单](licenses/manifest.txt)。手动分发时请完整复制模组目录，保留 LICENSE、NOTICE、THIRD_PARTY_NOTICES.md、licenses/、Python 运行时和 wheel 内的许可文件。升级依赖时同步核对清单与原文。
+宿主采用 [Apache-2.0](LICENSE) 许可证，详见 [NOTICE](NOTICE)。第三方组件沿用各自的许可证，见[第三方声明](THIRD_PARTY_NOTICES.md)。分发时请保留随包提供的许可和署名文件。
 
-检查更新会访问 GitHub 发布接口。公开诊断信息前请移除设备地址、服务器地址、UUID 和本地路径。不要提交 evidence/、个人配置或签名密钥。
+检查更新会访问 GitHub 发布接口。分享诊断日志前请移除设备地址、服务器地址、UUID 和本地路径。
 
 NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.

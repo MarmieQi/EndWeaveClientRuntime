@@ -31,11 +31,12 @@ function main(target)
     local embed = target:dep("ew_embed")
     local binding = target:dep("_python")
     local root = path.join("bin/windows", mod:name())
+    local packed = path.join("bin", mod:name())
     local runtime = path.join(root, "runtime")
     local site = path.join(runtime, "site-packages")
     local archive = "bin/EndWeaveClientRuntime-win-x64.zip"
     local packages = path.join("build/windows", "packages", get_config("python_version"))
-    local files = table.join({"xmake.lua", "xmake/windows.lua", "requirements.txt",
+    local files = table.join({"xmake.lua", "xmake/windows.lua", "manifest.json", "requirements.txt",
         mod:targetfile(), embed:targetfile(), binding:targetfile()}, os.files("python/**.py"))
     local notices = {"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"}
     local manifest = "licenses/manifest.txt"
@@ -78,7 +79,7 @@ function main(target)
             os.cp(source, dest)
         end
         os.mkdir(path.join(runtime, "native"))
-        os.cp(mod:targetfile(), root .. "/")
+        os.cp(path.join(packed, mod:filename()), root .. "/")
         os.cp(embed:targetfile(), runtime .. "/")
         os.cp(binding:targetfile(), path.join(runtime, "native") .. "/")
         os.mkdir(path.join(root, "plugins"))
@@ -92,8 +93,7 @@ function main(target)
             os.mkdir(path.directory(dest))
             os.cp(file, dest)
         end
-        json.savefile(path.join(root, "manifest.json"), {name = mod:name(), entry = mod:filename(),
-                      version = mod:version(), type = "native", author = "MarmieQi"})
+        os.cp(path.join(packed, "manifest.json"), root .. "/")
         os.vrunv("tar.exe", table.join({"-a", "-cf", archive, "-C", root, "manifest.json", mod:filename(), "runtime", "plugins/" .. path.filename(wheel)}, notices))
     end, {dependfile = target:dependfile(archive), files = files, values = {version, get_config("mode")},
           changed = missing or target:is_rebuilt() or not os.isfile(archive) or not os.isfile(path.join(root, "manifest.json"))})

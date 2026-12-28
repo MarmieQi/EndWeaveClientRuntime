@@ -1,0 +1,39 @@
+format = 4
+id = "github.com/MarmieQi/EndWeaveClientRuntime"
+version = "26.60.0"
+
+[info]
+name = "EndWeaveClientRuntime"
+description = "基岩版客户端跨版本联机模组 / Client-side cross-version multiplayer for Minecraft Bedrock"
+tags = ["utility"]
+
+[[variants.""]]
+side = "client"
+platform = "win-x64"
+preserve = [
+    "mods/EndWeaveClientRuntime/data/config.toml",
+    "mods/EndWeaveClientRuntime/data/runtime_ui.json",
+]
+
+[variants."".deps]
+"github.com/LiteLDev/LeviLamina" = ">=26.60.14 <26.61.0"
+
+[[variants."".assets]]
+type = "zip"
+urls = ["https://{{id}}/releases/download/v{{version}}/EndWeaveClientRuntime-win-x64.zip"]
+place = [{ src = "", dest = "mods/EndWeaveClientRuntime/" }]
+
+[[variants.""]]
+side = "client"
+platform = "android-arm64"
+preserve = [
+    "mods/EndWeaveClientRuntime/data/config.toml",
+    "mods/EndWeaveClientRuntime/data/runtime_ui.json",
+]
+
+[variants."".deps]
+"github.com/LiteLDev/minecraft" = ">=1.26.60 <1.26.70"
+
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/EndWeaveClientRuntime-android-arm64.mcmod"]
