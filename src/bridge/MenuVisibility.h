@@ -4,7 +4,7 @@
 #pragma once
 #include <string_view>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 inline bool isMainMenu(std::string_view screen) {
     return screen.find("start_screen") != std::string_view::npos;
 }

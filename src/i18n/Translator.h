@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace ew::i18n {
+namespace verspan::i18n {
 void setLocale(std::string_view locale);
 void setPreference(std::string_view preference);
 const char* tr(std::string_view key);

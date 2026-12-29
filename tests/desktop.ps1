@@ -11,7 +11,7 @@ $native="$work/native"
 New-Item -ItemType Directory -Force $native | Out-Null
 New-Item -ItemType Directory -Force "$work/runtime" | Out-Null
 $tag=python -B -c 'import sys;print("%d%d"%sys.version_info[:2])'
-$bundle="bin/windows/EndWeaveClientRuntime"
+$bundle="bin/windows/VerSpan"
 Copy-Item "$bundle/runtime/python$tag.zip" "$work/runtime/"
 Copy-Item "$bundle/runtime/site-packages" "$work/runtime/" -Recurse -Force
 Copy-Item python/* "$work/runtime/site-packages/" -Recurse -Force

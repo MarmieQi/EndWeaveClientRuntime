@@ -4,7 +4,7 @@
 #include "i18n/Translator.h"
 #include <cassert>
 #include <string>
-using namespace ew::i18n;
+using namespace verspan::i18n;
 int main(){
     setLocale("ja_JP");
     std::string manual;

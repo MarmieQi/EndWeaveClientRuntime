@@ -5,10 +5,10 @@
 
 #include <jni.h>
 
-namespace ew::android::net {
+namespace verspan::android::net {
 
 // Provide JavaVM for HTTPS probing via java.net.HttpURLConnection.
 // Plain http:// uses POSIX sockets and does not require JVM.
 void setJavaVm(JavaVM* vm);
 
-} // namespace ew::android::net
+} // namespace verspan::android::net

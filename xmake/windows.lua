@@ -27,14 +27,14 @@ local function official_wheel()
 end
 
 function main(target)
-    local mod = target:dep("EndWeaveClientRuntime")
-    local embed = target:dep("ew_embed")
+    local mod = target:dep("VerSpan")
+    local embed = target:dep("verspan_embed")
     local binding = target:dep("_python")
     local root = path.join("bin/windows", mod:name())
     local packed = path.join("bin", mod:name())
     local runtime = path.join(root, "runtime")
     local site = path.join(runtime, "site-packages")
-    local archive = "bin/EndWeaveClientRuntime-windows-x64.zip"
+    local archive = "bin/VerSpan-client-windows-x64.zip"
     local packages = path.join("build/windows", "packages", get_config("python_version"))
     local files = table.join({"xmake.lua", "xmake/windows.lua", "manifest.json", "requirements.txt",
         mod:targetfile(), embed:targetfile(), binding:targetfile()}, os.files("python/**.py"))

@@ -1,9 +1,9 @@
 format = 4
-id = "github.com/MarmieQi/EndWeaveClientRuntime"
+id = "github.com/MarmieQi/VerSpan"
 version = "26.60.0"
 
 [info]
-name = "EndWeaveClientRuntime"
+name = "VerSpan"
 description = "基岩版客户端跨版本联机模组 / Client-side cross-version multiplayer for Minecraft Bedrock"
 tags = ["utility"]
 
@@ -11,8 +11,8 @@ tags = ["utility"]
 side = "client"
 platform = "win-x64"
 preserve = [
-    "mods/EndWeaveClientRuntime/data/config.toml",
-    "mods/EndWeaveClientRuntime/data/runtime_ui.json",
+    "mods/VerSpan/data/config.toml",
+    "mods/VerSpan/data/runtime_ui.json",
 ]
 
 [variants."".deps]
@@ -20,15 +20,15 @@ preserve = [
 
 [[variants."".assets]]
 type = "zip"
-urls = ["https://{{id}}/releases/download/v{{version}}/EndWeaveClientRuntime-windows-x64.zip"]
-place = [{ src = "", dest = "mods/EndWeaveClientRuntime/" }]
+urls = ["https://{{id}}/releases/download/v{{version}}/VerSpan-client-windows-x64.zip"]
+place = [{ src = "", dest = "mods/VerSpan/" }]
 
 [[variants.""]]
 side = "client"
 platform = "android-arm64"
 preserve = [
-    "mods/EndWeaveClientRuntime/data/config.toml",
-    "mods/EndWeaveClientRuntime/data/runtime_ui.json",
+    "mods/VerSpan/data/config.toml",
+    "mods/VerSpan/data/runtime_ui.json",
 ]
 
 [variants."".deps]
@@ -36,4 +36,4 @@ preserve = [
 
 [[variants."".assets]]
 type = "mcmod"
-urls = ["https://{{id}}/releases/download/v{{version}}/EndWeaveClientRuntime-android-arm64.mcmod"]
+urls = ["https://{{id}}/releases/download/v{{version}}/VerSpan-android-arm64-v8a.mcmod"]

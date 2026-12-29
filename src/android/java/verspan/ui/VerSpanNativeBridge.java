@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
 /**
  * Pure JNI contract between Android Java UI shell and C++/Python PackageManager.
  * All methods are registered via RegisterNatives by AndroidUiBridge.cpp.
  */
-public final class EwNativeBridge {
-    private EwNativeBridge() {}
+public final class VerSpanNativeBridge {
+    private VerSpanNativeBridge() {}
 
     public static native String[] nativeCatalog(String preference);
     public static native String nativeQuery();

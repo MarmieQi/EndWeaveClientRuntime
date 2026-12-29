@@ -24,7 +24,7 @@
 namespace {
 std::thread worker;
 std::atomic<bool> stopping;
-std::atomic<EwLogSink> logSink{nullptr};
+std::atomic<VerSpanLogSink> logSink{nullptr};
 bool clean;
 PyObject* tickCallback;
 PyObject* network;
@@ -36,9 +36,9 @@ void logMessage(int level, const char* text) {
         return;
     }
 #if defined(__ANDROID__)
-    __android_log_write(level, "EWClient", text);
+    __android_log_write(level, "VerSpan", text);
 #elif defined(_WIN32)
-    OutputDebugStringA("[EWClient] ");
+    OutputDebugStringA("[VerSpan] ");
     OutputDebugStringA(text);
     OutputDebugStringA("\n");
 #endif
@@ -126,15 +126,15 @@ void run(std::string root, std::string native, std::string version, int protocol
 }
 }
 
-void ew_set_log_sink(EwLogSink sink) {
+void verspan_set_log_sink(VerSpanLogSink sink) {
     logSink.store(sink, std::memory_order_release);
 }
 
-void ew_log_write(int level, const char* text) {
+void verspan_log_write(int level, const char* text) {
     logMessage(level, text);
 }
 
-bool ew_start(const char* root, const char* native, const char* version, int protocol) {
+bool verspan_start(const char* root, const char* native, const char* version, int protocol) {
     if (worker.joinable()) return false;
     stopping = false;
     std::promise<bool> ready;
@@ -145,7 +145,7 @@ bool ew_start(const char* root, const char* native, const char* version, int pro
     return false;
 }
 
-void ew_tick() {
+void verspan_tick() {
     auto gil = PyGILState_Ensure();
     auto result = PyObject_CallNoArgs(tickCallback);
     if (!result) PyErr_Print();
@@ -153,7 +153,7 @@ void ew_tick() {
     PyGILState_Release(gil);
 }
 
-bool ew_can_translate(int protocol) {
+bool verspan_can_translate(int protocol) {
     if (!network) return false;
     auto gil = PyGILState_Ensure();
     PyObject* result = PyObject_CallMethod(network, "can_translate", "i", protocol);
@@ -168,7 +168,7 @@ bool ew_can_translate(int protocol) {
     return ok;
 }
 
-int ew_max_supported(char* versionBuf, std::size_t bufSize) {
+int verspan_max_supported(char* versionBuf, std::size_t bufSize) {
     if (versionBuf && bufSize > 0) versionBuf[0] = '\0';
     if (!network) return 0;
     auto gil = PyGILState_Ensure();
@@ -195,7 +195,7 @@ int ew_max_supported(char* versionBuf, std::size_t bufSize) {
     return protocol;
 }
 
-bool ew_ui_query(char* jsonBuf, std::size_t bufSize) {
+bool verspan_ui_query(char* jsonBuf, std::size_t bufSize) {
     if (!jsonBuf || bufSize == 0) return false;
     jsonBuf[0] = '\0';
     if (!manager) return false;
@@ -218,7 +218,7 @@ bool ew_ui_query(char* jsonBuf, std::size_t bufSize) {
     return ok;
 }
 
-bool ew_ui_command(const char* cmd, const char* arg) {
+bool verspan_ui_command(const char* cmd, const char* arg) {
     if (!manager || !cmd) return false;
     auto gil = PyGILState_Ensure();
     PyObject* result = PyObject_CallMethod(manager, "handle_command", "ss", cmd, arg ? arg : "");
@@ -233,7 +233,7 @@ bool ew_ui_command(const char* cmd, const char* arg) {
     return ok;
 }
 
-PacketResult ew_packet(PacketOp op, int protocol, int id, const char* data, std::size_t size, WritePayload write, void* output) {
+PacketResult verspan_packet(PacketOp op, int protocol, int id, const char* data, std::size_t size, WritePayload write, void* output) {
     auto gil = PyGILState_Ensure();
     PyObject* result = nullptr;
     switch (op) {
@@ -270,7 +270,7 @@ PacketResult ew_packet(PacketOp op, int protocol, int id, const char* data, std:
     return action;
 }
 
-bool ew_stop() {
+bool verspan_stop() {
     if (!worker.joinable()) return true;
     stopping = true;
     stopping.notify_one();

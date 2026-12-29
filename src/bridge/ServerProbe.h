@@ -8,7 +8,7 @@
 #include <memory>
 #include <string_view>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 
 // Out-of-band NetherNet external server protocol prober (bare GET /v1/join).
 // Thread-safe, stateless across joins, non-blocking start/cancel, generation-based cancellation.
@@ -35,4 +35,4 @@ private:
     std::shared_ptr<State> state;
 };
 
-} // namespace ew::bridge
+} // namespace verspan::bridge

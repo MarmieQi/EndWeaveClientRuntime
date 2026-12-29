@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <dlfcn.h>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 struct Hook {
     void* target{};
     void* original{};

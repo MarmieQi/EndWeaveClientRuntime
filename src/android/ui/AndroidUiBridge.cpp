@@ -12,16 +12,16 @@
 #include <string>
 #include <vector>
 
-#define EWUI_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "EWClient", __VA_ARGS__)
-#define EWUI_LOGW(...) __android_log_print(ANDROID_LOG_WARN, "EWClient", __VA_ARGS__)
-#define EWUI_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "EWClient", __VA_ARGS__)
+#define VERSPAN_UI_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "VerSpan", __VA_ARGS__)
+#define VERSPAN_UI_LOGW(...) __android_log_print(ANDROID_LOG_WARN, "VerSpan", __VA_ARGS__)
+#define VERSPAN_UI_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "VerSpan", __VA_ARGS__)
 
 extern "C" {
-extern unsigned const char ew_ui_dex[];
-extern unsigned int const ew_ui_dex_len;
+extern unsigned const char verspan_ui_dex[];
+extern unsigned int const verspan_ui_dex_len;
 }
 
-namespace ew::android::ui {
+namespace verspan::android::ui {
 namespace {
 
 std::mutex gMutex;
@@ -105,7 +105,7 @@ void pushMainMenuToJava(bool mainMenu) {
 }
 
 jstring JNICALL jniQuery(JNIEnv* env, jclass) {
-    decltype(&ew_ui_query) queryFn = nullptr;
+    decltype(&verspan_ui_query) queryFn = nullptr;
     {
         std::lock_guard lock(gMutex);
         queryFn = gCallbacks.query;
@@ -125,8 +125,8 @@ jboolean JNICALL jniCommand(JNIEnv* env, jclass, jstring jCmd, jstring jArg) {
     if (cmdChars) env->ReleaseStringUTFChars(jCmd, cmdChars);
     if (argChars) env->ReleaseStringUTFChars(jArg, argChars);
 
-    decltype(&ew_ui_command) cmdFn = nullptr;
-    decltype(&ew_ui_query) queryFn = nullptr;
+    decltype(&verspan_ui_command) cmdFn = nullptr;
+    decltype(&verspan_ui_query) queryFn = nullptr;
     {
         std::lock_guard lock(gMutex);
         cmdFn = gCallbacks.command;
@@ -144,7 +144,7 @@ jboolean JNICALL jniCommand(JNIEnv* env, jclass, jstring jCmd, jstring jArg) {
 jobjectArray JNICALL jniCatalog(JNIEnv* env, jclass, jstring preference) {
     const char* code = env->GetStringUTFChars(preference, nullptr);
     std::vector<const char*> strings;
-    ew::i18n::visit([](const char* key, const char* value, void* ctx) {
+    verspan::i18n::visit([](const char* key, const char* value, void* ctx) {
         auto& out = *static_cast<std::vector<const char*>*>(ctx);
         out.push_back(key);
         out.push_back(value);
@@ -169,8 +169,8 @@ jstring JNICALL jniGetCacheDir(JNIEnv* env, jclass) {
 bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks) {
     std::lock_guard lock(gMutex);
     if (gInstalled.load(std::memory_order_acquire)) return true;
-    if (!vm || ew_ui_dex_len == 0) {
-        EWUI_LOGW("Android UI skipped: vm=%p dex_len=%u", vm, ew_ui_dex_len);
+    if (!vm || verspan_ui_dex_len == 0) {
+        VERSPAN_UI_LOGW("Android UI skipped: vm=%p dex_len=%u", vm, verspan_ui_dex_len);
         return false;
     }
     gVm = vm;
@@ -196,10 +196,10 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
         return false;
     };
 
-    jbyteArray dexBytes = env->NewByteArray(static_cast<jsize>(ew_ui_dex_len));
+    jbyteArray dexBytes = env->NewByteArray(static_cast<jsize>(verspan_ui_dex_len));
     if (!dexBytes) return fail();
-    env->SetByteArrayRegion(dexBytes, 0, static_cast<jsize>(ew_ui_dex_len),
-                            reinterpret_cast<const jbyte*>(ew_ui_dex));
+    env->SetByteArrayRegion(dexBytes, 0, static_cast<jsize>(verspan_ui_dex_len),
+                            reinterpret_cast<const jbyte*>(verspan_ui_dex));
 
     jclass byteBufferCls = env->FindClass("java/nio/ByteBuffer");
     jmethodID wrapMid = env->GetStaticMethodID(byteBufferCls, "wrap", "([B)Ljava/nio/ByteBuffer;");
@@ -233,10 +233,10 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
         return globalCls;
     };
 
-    gBridgeClass = loadCls("ew.ui.EwNativeBridge");
-    gEntryClass = loadCls("ew.ui.EwUiEntry");
+    gBridgeClass = loadCls("verspan.ui.VerSpanNativeBridge");
+    gEntryClass = loadCls("verspan.ui.VerSpanUiEntry");
     if (!gBridgeClass || !gEntryClass) {
-        EWUI_LOGE("Android UI: failed to load embedded DEX classes");
+        VERSPAN_UI_LOGE("Android UI: failed to load embedded DEX classes");
         return fail();
     }
 
@@ -248,7 +248,7 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
 
     };
     if (env->RegisterNatives(gBridgeClass, kMethods, sizeof(kMethods) / sizeof(kMethods[0])) != JNI_OK) {
-        EWUI_LOGE("Android UI: RegisterNatives failed");
+        VERSPAN_UI_LOGE("Android UI: RegisterNatives failed");
         return fail();
     }
 
@@ -256,7 +256,7 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
     gUninstallMethod = env->GetStaticMethodID(gEntryClass, "uninstall", "()V");
     gSetMainMenuMethod = env->GetStaticMethodID(gEntryClass, "setMainMenu", "(Z)V");
     if (!gInstallMethod || !gUninstallMethod || !gSetMainMenuMethod) {
-        EWUI_LOGE("Android UI: missing EwUiEntry static methods");
+        VERSPAN_UI_LOGE("Android UI: missing VerSpanUiEntry static methods");
         return fail();
     }
 
@@ -264,7 +264,7 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
     if (env->ExceptionCheck()) return fail();
     gInstalled.store(ok == JNI_TRUE, std::memory_order_release);
     if (gMainMenu) pushMainMenuToJava(true);
-    EWUI_LOGI("Android UI shell installed (%u bytes dex, ok=%d)", ew_ui_dex_len, ok ? 1 : 0);
+    VERSPAN_UI_LOGI("Android UI shell installed (%u bytes dex, ok=%d)", verspan_ui_dex_len, ok ? 1 : 0);
     if (attached) vm->DetachCurrentThread();
     return ok == JNI_TRUE;
 }
@@ -289,11 +289,11 @@ void uninstall() {
 }
 
 void screenChanged(std::string_view screen) {
-    const bool show = ew::bridge::isMainMenu(screen);
+    const bool show = verspan::bridge::isMainMenu(screen);
     std::lock_guard lock(gMutex);
     if (show == gMainMenu) return;
     gMainMenu = show;
     pushMainMenuToJava(show);
 }
 
-}  // namespace ew::android::ui
+}  // namespace verspan::android::ui

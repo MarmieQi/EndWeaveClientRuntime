@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
-import static ew.ui.EwText.tr;
+import static verspan.ui.VerSpanText.tr;
 
 import android.app.Activity;
 import android.graphics.Typeface;
@@ -17,9 +17,9 @@ import android.widget.TextView;
 import java.util.function.IntConsumer;
 
 import static android.view.ViewGroup.LayoutParams.*;
-import static ew.ui.EwStyle.*;
+import static verspan.ui.VerSpanStyle.*;
 
-final class EwNavigation extends LinearLayout {
+final class VerSpanNavigation extends LinearLayout {
     private static String[] pageTitles() {
         return new String[]{tr("nav.local"), tr("nav.download"), tr("nav.settings"), tr("nav.language")};
     }
@@ -39,7 +39,7 @@ final class EwNavigation extends LinearLayout {
     private int selected = -1;
     private boolean downloadBadge;
 
-    EwNavigation(Activity act, int initial, IntConsumer onPage, Runnable close) {
+    VerSpanNavigation(Activity act, int initial, IntConsumer onPage, Runnable close) {
         super(act);
         setOrientation(VERTICAL);
         setBackground(box(C_BG_CARD, C_BORDER_SUBTLE, unit(act, 1), unit(act, 14)));

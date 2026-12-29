@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "Translator.h"
-#include "EwCatalog.inc"
+#include "VerSpanCatalog.inc"
 #include <algorithm>
 #include <atomic>
 #include <iterator>
 
-namespace ew::i18n {
+namespace verspan::i18n {
 static constexpr size_t kAutoPreference = ~size_t{0};
 static std::atomic<size_t> gameLocale{};
 static std::atomic<size_t> preferenceOverride{kAutoPreference};

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 3.28)
-project(EndWeaveClientRuntime VERSION 26.60.0 LANGUAGES C CXX)
+project(VerSpan VERSION 26.60.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
@@ -14,14 +14,14 @@ file(READ "${CMAKE_SOURCE_DIR}/upstream.json" pins)
 include(cmake/AndroidDependencies.cmake)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-file(GLOB EW_LANG CONFIGURE_DEPENDS src/i18n/lang/*.json)
-set(EW_CATALOG "${CMAKE_CURRENT_BINARY_DIR}/i18n/EwCatalog.inc")
-add_custom_command(OUTPUT "${EW_CATALOG}"
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/src/i18n/generate.py" "${EW_CATALOG}"
-    DEPENDS src/i18n/generate.py ${EW_LANG} VERBATIM)
+file(GLOB VERSPAN_LANG CONFIGURE_DEPENDS src/i18n/lang/*.json)
+set(VERSPAN_CATALOG "${CMAKE_CURRENT_BINARY_DIR}/i18n/VerSpanCatalog.inc")
+add_custom_command(OUTPUT "${VERSPAN_CATALOG}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/src/i18n/generate.py" "${VERSPAN_CATALOG}"
+    DEPENDS src/i18n/generate.py ${VERSPAN_LANG} VERBATIM)
 
-add_library(ewclient SHARED
-    "${EW_CATALOG}"
+add_library(verspan SHARED
+    "${VERSPAN_CATALOG}"
     src/entry.cpp
     src/i18n/Translator.cpp
     src/resolve/Client.cpp
@@ -35,8 +35,8 @@ add_library(ewclient SHARED
     src/android/ui/AndroidUiBridge.cpp
 )
 include(cmake/AndroidUi.cmake)
-target_include_directories(ewclient PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/i18n" deps . src)
-target_link_libraries(ewclient PRIVATE log dl)
+target_include_directories(verspan PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/i18n" deps . src)
+target_link_libraries(verspan PRIVATE log dl)
 
 add_library(_python SHARED src/binding.c)
 set_target_properties(_python PROPERTIES PREFIX "")

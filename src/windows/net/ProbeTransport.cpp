@@ -15,7 +15,7 @@
 #include <algorithm>
 #include <string>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 namespace {
 
 std::string winHttpGet(const std::string& url, int timeoutMs) {
@@ -39,7 +39,7 @@ std::string winHttpGet(const std::string& url, int timeoutMs) {
         path.append(uc.lpszExtraInfo, uc.dwExtraInfoLength);
     }
 
-    HINTERNET session = WinHttpOpen(L"EndWeaveClientRuntime/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    HINTERNET session = WinHttpOpen(L"VerSpan/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) return {};
     const int t = std::max(timeoutMs, 150);
@@ -81,4 +81,4 @@ ProbeTransport defaultProbeTransport() {
     return ProbeTransport{&winHttpGet};
 }
 
-} // namespace ew::bridge
+} // namespace verspan::bridge

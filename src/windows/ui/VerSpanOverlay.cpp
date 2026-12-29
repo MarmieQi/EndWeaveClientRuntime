@@ -9,7 +9,7 @@
 #endif
 #include <Windows.h>
 #include "i18n/Translator.h"
-using ew::i18n::tr;
+using verspan::i18n::tr;
 #include <commdlg.h>
 #include <shellapi.h>
 
@@ -24,9 +24,9 @@ using ew::i18n::tr;
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
-#include "EndWeaveOverlay.h"
+#include "VerSpanOverlay.h"
 
-namespace ew::win::ui {
+namespace verspan::win::ui {
 namespace {
 
 std::string wideToUtf8(const std::wstring& wide) {
@@ -81,7 +81,7 @@ float buttonWidth(const char* label) {
 
 }  // namespace
 
-void EndWeaveOverlay::bind(OverlayBridge bridge) {
+void VerSpanOverlay::bind(OverlayBridge bridge) {
     mBridge              = std::move(bridge);
     mHasState            = false;
     mAutoRefreshedOnline = false;
@@ -89,14 +89,14 @@ void EndWeaveOverlay::bind(OverlayBridge bridge) {
     syncState(true);
 }
 
-void EndWeaveOverlay::reset() {
+void VerSpanOverlay::reset() {
     mBridge              = {};
     mPanelOpen           = false;
     mHasState            = false;
     mAutoRefreshedOnline = false;
 }
 
-void EndWeaveOverlay::syncState(bool force) {
+void VerSpanOverlay::syncState(bool force) {
     if (!mBridge.queryState) return;
     const double now      = ImGui::GetCurrentContext() ? ImGui::GetTime() : 0.0;
     const double interval = mTaskBusy ? 0.15 : (mPanelOpen ? 0.35 : 1.5);
@@ -166,7 +166,7 @@ void EndWeaveOverlay::syncState(bool force) {
             const std::string lang = s.value("language", "auto");
             if (!mHasState || lang != mSettings.language) {
                 mSettings.language = lang;
-                ew::i18n::setPreference(mSettings.language);
+                verspan::i18n::setPreference(mSettings.language);
             }
             if (mBridge.onSettingsUpdated) {
                 mBridge.onSettingsUpdated(mSettings);
@@ -192,7 +192,7 @@ void EndWeaveOverlay::syncState(bool force) {
             mTaskProgress = t.value("progress", 0.0f);
             mTaskKey      = t.value("message", "status.ready");
             mTaskVersion  = t.value("version", "");
-            mTaskMessage  = ew::i18n::format(mTaskKey, mTaskVersion);
+            mTaskMessage  = verspan::i18n::format(mTaskKey, mTaskVersion);
             mTaskError    = t.value("error", "");
         }
 
@@ -203,7 +203,7 @@ void EndWeaveOverlay::syncState(bool force) {
     }
 }
 
-void EndWeaveOverlay::render() {
+void VerSpanOverlay::render() {
     syncState(false);
     renderFloatingPill();
     if (mPanelOpen) {
@@ -211,7 +211,7 @@ void EndWeaveOverlay::render() {
     }
 }
 
-void EndWeaveOverlay::renderFloatingPill() {
+void VerSpanOverlay::renderFloatingPill() {
     const float margin = dp(16.0f);
     const auto* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + margin, viewport->GetCenter().y),
@@ -222,7 +222,7 @@ void EndWeaveOverlay::renderFloatingPill() {
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 
-    if (ImGui::Begin("##EndWeaveFloatingPill", nullptr, flags)) {
+    if (ImGui::Begin("##VerSpanFloatingPill", nullptr, flags)) {
         auto status = [](ImU32 color, const char* label) {
             const float height = ImGui::GetTextLineHeight();
             const float radius = dp(3.5f);
@@ -230,7 +230,7 @@ void EndWeaveOverlay::renderFloatingPill() {
             ImGui::Dummy(ImVec2(2 * radius, height));
             ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(pos.x + radius, pos.y + height * 0.5f), radius, color);
             ImGui::SameLine();
-            ImGui::Text("EndWeave %s", label);
+            ImGui::Text("VerSpan %s", label);
         };
         if (mStateReadFailed) {
             status(IM_COL32(248, 113, 113, 255), tr("pill.statusFailed"));
@@ -256,7 +256,7 @@ void EndWeaveOverlay::renderFloatingPill() {
     ImGui::End();
 }
 
-void EndWeaveOverlay::renderManagerWindow() {
+void VerSpanOverlay::renderManagerWindow() {
     const ImVec2 display      = ImGui::GetIO().DisplaySize;
     const float  scale        = uiScale();
     const bool   scaleChanged = std::fabs(scale - mLastUiScale) > 0.01f;
@@ -279,7 +279,7 @@ void EndWeaveOverlay::renderManagerWindow() {
     );
 
     char title[128];
-    std::snprintf(title, sizeof(title), "%s - MC %s (%d)###EndWeaveMgr", tr("app.title"), mMcVersion.c_str(), mClientProtocol);
+    std::snprintf(title, sizeof(title), "%s - MC %s (%d)###VerSpanMgr", tr("app.title"), mMcVersion.c_str(), mClientProtocol);
 
     if (!ImGui::Begin(title, &mPanelOpen,
                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove)) {
@@ -295,7 +295,7 @@ void EndWeaveOverlay::renderManagerWindow() {
             if (mPendingAction == "delete") {
                 ImGui::TextUnformatted(tr("pending.delete"));
             } else {
-                ImGui::Text("%s", ew::i18n::format("pending.install", mPendingVersion).c_str());
+                ImGui::Text("%s", verspan::i18n::format("pending.install", mPendingVersion).c_str());
             }
             const float undoW = buttonWidth(tr("action.undo"));
             ImGui::SameLine(std::max(0.0f, ImGui::GetContentRegionAvail().x - undoW));
@@ -308,7 +308,7 @@ void EndWeaveOverlay::renderManagerWindow() {
         ImGui::PopStyleColor();
     }
 
-    if (ImGui::BeginTabBar("##EndWeaveTabs")) {
+    if (ImGui::BeginTabBar("##VerSpanTabs")) {
         char tabLabel[96];
         std::snprintf(tabLabel, sizeof(tabLabel), "%s###TabLocal", tr("nav.local"));
         if (ImGui::BeginTabItem(tabLabel)) {
@@ -342,7 +342,7 @@ void EndWeaveOverlay::renderManagerWindow() {
     ImGui::End();
 }
 
-void EndWeaveOverlay::renderLocalTab() {
+void VerSpanOverlay::renderLocalTab() {
     ImGui::Spacing();
     const float buttonReserve = ImGui::GetFrameHeightWithSpacing() + dp(10.0f);
     const float cardH         = std::max(dp(120.0f), ImGui::GetContentRegionAvail().y - buttonReserve);
@@ -392,7 +392,7 @@ void EndWeaveOverlay::renderLocalTab() {
     }
 }
 
-void EndWeaveOverlay::renderOnlineTab() {
+void VerSpanOverlay::renderOnlineTab() {
     ImGui::Spacing();
     ImGui::TextDisabled("%s: %s", tr("download.source"), mRepo.c_str());
     ImGui::SameLine();
@@ -456,7 +456,7 @@ void EndWeaveOverlay::renderOnlineTab() {
     // Download-tab-only bottom progress / error area (never shifts list above)
     if (mTaskBusy) {
         ImGui::Spacing();
-        const std::string statusMsg = ew::i18n::format(mTaskKey, mTaskVersion);
+        const std::string statusMsg = verspan::i18n::format(mTaskKey, mTaskVersion);
         ImGui::TextUnformatted(statusMsg.c_str());
         if (mTaskProgress > 0.001f) {
             char pctBuf[16];
@@ -484,12 +484,12 @@ void EndWeaveOverlay::renderOnlineTab() {
         }
     } else if (isOnlineErr) {
         ImGui::Spacing();
-        const std::string statusMsg = ew::i18n::format(mTaskKey, mTaskVersion);
+        const std::string statusMsg = verspan::i18n::format(mTaskKey, mTaskVersion);
         ImGui::TextColored(ImVec4(0.95f, 0.38f, 0.38f, 1.0f), "%s: %s", statusMsg.c_str(), mTaskError.c_str());
     }
 }
 
-void EndWeaveOverlay::renderSettingsTab() {
+void VerSpanOverlay::renderSettingsTab() {
     ImGui::Spacing();
     bool changed = false;
     changed |= ImGui::Checkbox(tr("windows.external"), &mSettings.externalServer);
@@ -568,7 +568,7 @@ void EndWeaveOverlay::renderSettingsTab() {
     }
 }
 
-void EndWeaveOverlay::renderLanguageTab() {
+void VerSpanOverlay::renderLanguageTab() {
     ImGui::Spacing();
     struct LangOption {
         const char* code;
@@ -600,7 +600,7 @@ void EndWeaveOverlay::renderLanguageTab() {
             if (ImGui::Selectable(opt.label, selected)) {
                 if (!selected) {
                     mSettings.language = opt.code;
-                    ew::i18n::setPreference(mSettings.language);
+                    verspan::i18n::setPreference(mSettings.language);
                     if (mBridge.sendCommand) {
                         nlohmann::json j = {{"language", mSettings.language}};
                         mBridge.sendCommand("set_settings", j.dump().c_str());
@@ -616,7 +616,7 @@ void EndWeaveOverlay::renderLanguageTab() {
     }
 }
 
-void EndWeaveOverlay::openLocalWheelPicker() {
+void VerSpanOverlay::openLocalWheelPicker() {
     auto sendCmd = mBridge.sendCommand;
     if (!sendCmd) return;
     std::thread([sendCmd = std::move(sendCmd)]() {
@@ -638,10 +638,10 @@ void EndWeaveOverlay::openLocalWheelPicker() {
     }).detach();
 }
 
-void EndWeaveOverlay::openPluginsDirectory() {
+void VerSpanOverlay::openPluginsDirectory() {
     if (mPluginsDir.empty()) return;
     std::wstring wdir = utf8ToWide(mPluginsDir);
     ShellExecuteW(nullptr, L"open", wdir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
-}  // namespace ew::win::ui
+}  // namespace verspan::win::ui

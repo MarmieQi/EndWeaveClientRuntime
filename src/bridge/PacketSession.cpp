@@ -6,7 +6,7 @@
 #include <cinttypes>
 #include <cstdio>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 namespace {
 struct Frame {
     std::string_view header;
@@ -40,7 +40,7 @@ int PacketSession::selectExternal(int protocol, int fallbackProtocol, bool enabl
     return target;
 }
 
-bool PacketSession::selectFriend(int protocol, int local, bool enabled, decltype(&ew_can_translate) canTranslate) {
+bool PacketSession::selectFriend(int protocol, int local, bool enabled, decltype(&verspan_can_translate) canTranslate) {
     const bool translate = enabled && protocol > 0 && protocol != local && canTranslate && canTranslate(protocol);
     selectServer(protocol, translate);
     return translate;

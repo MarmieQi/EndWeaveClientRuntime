@@ -5,7 +5,7 @@
 
 #include <functional>
 
-namespace ew::win::ui {
+namespace verspan::win::ui {
 
 struct OverlayCallbacks {
     std::function<bool()>                             shouldRender;
@@ -23,4 +23,4 @@ public:
     static bool wantsCaptureKeyboard();
 };
 
-}  // namespace ew::win::ui
+}  // namespace verspan::win::ui

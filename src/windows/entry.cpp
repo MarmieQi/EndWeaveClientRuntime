@@ -46,10 +46,10 @@
 #include "src/Embed.h"
 #include "src/bridge/PacketSession.h"
 #include "src/bridge/ServerProbe.h"
-#include "src/windows/ui/EndWeaveOverlay.h"
+#include "src/windows/ui/VerSpanOverlay.h"
 #include "src/windows/ui/OverlayRenderer.h"
 
-namespace ew::win {
+namespace verspan::win {
 namespace {
 
 namespace fs = std::filesystem;
@@ -74,14 +74,14 @@ HMODULE loadRuntimeDll(const fs::path& path, bool required) {
     return mod;
 }
 
-class EndWeaveClientMod {
+class VerSpanMod {
 public:
-    static EndWeaveClientMod& getInstance() {
-        static EndWeaveClientMod instance;
+    static VerSpanMod& getInstance() {
+        static VerSpanMod instance;
         return instance;
     }
 
-    EndWeaveClientMod() : mSelf(*ll::mod::NativeMod::current()) {}
+    VerSpanMod() : mSelf(*ll::mod::NativeMod::current()) {}
 
     [[nodiscard]] ll::mod::NativeMod& getSelf() const { return mSelf; }
 
@@ -95,21 +95,21 @@ private:
 };
 
 // Runtime bridge state
-decltype(&ew_set_log_sink)  gSetLogSink{nullptr};
-decltype(&ew_start)         gStart{nullptr};
-decltype(&ew_can_translate) gCanTranslate{nullptr};
-decltype(&ew_max_supported) gMaxSupported{nullptr};
-decltype(&ew_ui_query)      gUiQuery{nullptr};
-decltype(&ew_ui_command)    gUiCommand{nullptr};
-decltype(&ew_tick)          gTick{nullptr};
-decltype(&ew_packet)        gPacket{nullptr};
-decltype(&ew_stop)          gStop{nullptr};
+decltype(&verspan_set_log_sink)  gSetLogSink{nullptr};
+decltype(&verspan_start)         gStart{nullptr};
+decltype(&verspan_can_translate) gCanTranslate{nullptr};
+decltype(&verspan_max_supported) gMaxSupported{nullptr};
+decltype(&verspan_ui_query)      gUiQuery{nullptr};
+decltype(&verspan_ui_command)    gUiCommand{nullptr};
+decltype(&verspan_tick)          gTick{nullptr};
+decltype(&verspan_packet)        gPacket{nullptr};
+decltype(&verspan_stop)          gStop{nullptr};
 
 std::mutex                gTickGate;
 bool                      gTickActive{false};
 std::mutex                gNetGate;
-ew::bridge::PacketSession gSession;
-ew::bridge::ServerProbe   gProbe;
+verspan::bridge::PacketSession gSession;
+verspan::bridge::ServerProbe   gProbe;
 int                       gLocalProtocol{0};
 int                       gMaxRealmsProtocol{0};
 std::string               gMaxRealmsVersion;
@@ -120,7 +120,7 @@ std::atomic<bool> gEnableXboxFriend{true};
 std::atomic<bool> gEnableRealms{true};
 std::atomic<int>  gFallbackProtocol{0};
 
-ew::win::ui::EndWeaveOverlay gOverlay;
+verspan::win::ui::VerSpanOverlay gOverlay;
 
 LL_TYPE_INSTANCE_HOOK(
     MouseDeviceFeedHook,
@@ -136,7 +136,7 @@ LL_TYPE_INSTANCE_HOOK(
     short dy,
     bool  forceMotionlessPointer
 ) {
-    if (ew::win::ui::OverlayRenderer::wantsCaptureMouse()) {
+    if (verspan::win::ui::OverlayRenderer::wantsCaptureMouse()) {
         // Always let button-release events pass through so the game never gets stuck holding a button.
         const bool isButtonRelease = (actionButtonId != 0 && buttonData == 0);
         if (!isButtonRelease) {
@@ -155,8 +155,8 @@ bool isOnMainMenu() {
         return false;
     }
     const std::string screen = client->getScreenName();
-    if (!ew::bridge::isMainMenu(screen)) return false;
-    ew::i18n::setLocale(client->getOptions().getLanguage());
+    if (!verspan::bridge::isMainMenu(screen)) return false;
+    verspan::i18n::setLocale(client->getOptions().getLanguage());
     return true;
 }
 
@@ -202,7 +202,7 @@ std::int64_t detourClientJoinFlowStep1(void* flow) {
         ~ProtocolGuard() { target = original; }
     } guard{gameInfo->protocol, realProtocol};
     gameInfo->protocol = gLocalProtocol;
-    EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+    VerSpanMod::getInstance().getSelf().getLogger().info(
         "ClientJoinFlow protocol bypass: remote={} -> local={}",
         realProtocol,
         gLocalProtocol
@@ -289,14 +289,14 @@ bool installClientJoinFlowHook(int localProtocol) {
     std::int32_t ctxOffset = 0;
     void*        target    = findClientJoinFlowStep1(localProtocol, ctxOffset);
     if (!target) {
-        EndWeaveClientMod::getInstance().getSelf().getLogger().warn(
+        VerSpanMod::getInstance().getSelf().getLogger().warn(
             "Social::ClientJoinFlow Step 1 signature not found; Xbox Live friend cross-version bypass disabled"
         );
         return false;
     }
     void* detour = reinterpret_cast<void*>(&detourClientJoinFlowStep1);
     if (ll::memory::hook(target, detour, &gClientJoinFlowOriginal, ll::memory::HookPriority::Normal, false) != 0) {
-        EndWeaveClientMod::getInstance().getSelf().getLogger().warn(
+        VerSpanMod::getInstance().getSelf().getLogger().warn(
             "Failed to hook Social::ClientJoinFlow Step 1"
         );
         return false;
@@ -304,7 +304,7 @@ bool installClientJoinFlowHook(int localProtocol) {
     gClientJoinFlowTarget        = target;
     gClientJoinFlowDetour        = detour;
     gClientJoinFlowContextOffset = ctxOffset;
-    EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+    VerSpanMod::getInstance().getSelf().getLogger().info(
         "Social::ClientJoinFlow Step 1 hooked (ctxOffset={:#x})",
         ctxOffset
     );
@@ -346,7 +346,7 @@ void* detourRealmsRequestSend(void* self, void* ret, void* auth) {
             gSession.selectServer(gMaxRealmsProtocol, enabled);
         }
         if (enabled) {
-            EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+            VerSpanMod::getInstance().getSelf().getLogger().info(
                 "Realms join request ({}): target protocol={} ({})",
                 path,
                 gMaxRealmsProtocol,
@@ -450,7 +450,7 @@ bool installRealmsHooks() {
     void* sendTarget   = nullptr;
     void* headerTarget = nullptr;
     if (!findRealmsRequestHooks(sendTarget, headerTarget)) {
-        EndWeaveClientMod::getInstance().getSelf().getLogger().warn(
+        VerSpanMod::getInstance().getSelf().getLogger().warn(
             "RealmsRequest::send signature not found; Realms cross-version disabled"
         );
         return false;
@@ -458,20 +458,20 @@ bool installRealmsHooks() {
     void* sendDetour   = reinterpret_cast<void*>(&detourRealmsRequestSend);
     void* headerDetour = reinterpret_cast<void*>(&detourHttpHeader);
     if (ll::memory::hook(sendTarget, sendDetour, &gRealmsSendOriginal, ll::memory::HookPriority::Normal, false) != 0) {
-        EndWeaveClientMod::getInstance().getSelf().getLogger().warn("Failed to hook RealmsRequest::send");
+        VerSpanMod::getInstance().getSelf().getLogger().warn("Failed to hook RealmsRequest::send");
         return false;
     }
     if (ll::memory::hook(headerTarget, headerDetour, &gHttpHeaderOriginal, ll::memory::HookPriority::Normal, false) != 0) {
         ll::memory::unhook(sendTarget, sendDetour, false);
         gRealmsSendOriginal = nullptr;
-        EndWeaveClientMod::getInstance().getSelf().getLogger().warn("Failed to hook RequestBuilder::header");
+        VerSpanMod::getInstance().getSelf().getLogger().warn("Failed to hook RequestBuilder::header");
         return false;
     }
     gRealmsSendTarget = sendTarget;
     gRealmsSendDetour = sendDetour;
     gHttpHeaderTarget = headerTarget;
     gHttpHeaderDetour = headerDetour;
-    EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+    VerSpanMod::getInstance().getSelf().getLogger().info(
         "Realms hooks attached: client={} -> maxSupported={} ({})",
         gLocalProtocol,
         gMaxRealmsProtocol,
@@ -521,7 +521,7 @@ void ensureDestructorHookFromVtable(BatchedNetworkPeer* peer) {
     if (ll::memory::hook(target, detour, &gDtorOriginal, ll::memory::HookPriority::Normal, false) == 0) {
         gDtorTarget = target;
         gDtorDetour = detour;
-        EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+        VerSpanMod::getInstance().getSelf().getLogger().info(
             "BatchedNetworkPeer destructor hooked via vtable[0]");
     }
 }
@@ -537,7 +537,7 @@ void uninstallDestructorHook() {
 }
 
 void logSink(int level, const char* text) {
-    auto& logger = EndWeaveClientMod::getInstance().getSelf().getLogger();
+    auto& logger = VerSpanMod::getInstance().getSelf().getLogger();
     if (level >= 6) logger.error("{}", text);
     else if (level == 5) logger.warn("{}", text);
     else if (level <= 3) logger.debug("{}", text);
@@ -593,7 +593,7 @@ LL_TYPE_INSTANCE_HOOK(
         std::lock_guard lock(gNetGate);
         const int selected = gSession.selectExternal(reported, fallback, enabled);
         if (enabled && reported <= 0 && world) {
-            EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+            VerSpanMod::getInstance().getSelf().getLogger().info(
                 "External server reported protocol=0 ({}:{}); probing async (fallback={})",
                 *world->mExternalServer->address, world->mExternalServer->port, selected
             );
@@ -623,7 +623,7 @@ LL_TYPE_INSTANCE_HOOK(
         if (const int probed = gProbe.resolve(1200); probed > 0) {
             std::lock_guard lock(gNetGate);
             gSession.selectExternal(probed, 0, gEnableExternal.load(std::memory_order_relaxed));
-            EndWeaveClientMod::getInstance().getSelf().getLogger().info(
+            VerSpanMod::getInstance().getSelf().getLogger().info(
                 "External server probed: protocol={}", probed
             );
         }
@@ -672,30 +672,30 @@ LL_TYPE_INSTANCE_HOOK(
     }
 }
 
-bool EndWeaveClientMod::load() {
+bool VerSpanMod::load() {
     auto& logger = getSelf().getLogger();
     try {
         const auto modDir     = getSelf().getModDir();
         const auto runtimeDir = modDir / "runtime";
 
-        // Load bundled CPython DLLs before ew_embed.dll so system PATH Python cannot interfere.
+        // Load bundled CPython DLLs before verspan_embed.dll so system PATH Python cannot interfere.
         loadRuntimeDll(runtimeDir / "python314.dll", true);
         loadRuntimeDll(runtimeDir / "python3.dll", false);
-        HMODULE embedMod = loadRuntimeDll(runtimeDir / "ew_embed.dll", true);
+        HMODULE embedMod = loadRuntimeDll(runtimeDir / "verspan_embed.dll", true);
 
-        gSetLogSink   = reinterpret_cast<decltype(&ew_set_log_sink)>(GetProcAddress(embedMod, "ew_set_log_sink"));
-        gStart        = reinterpret_cast<decltype(&ew_start)>(GetProcAddress(embedMod, "ew_start"));
-        gCanTranslate = reinterpret_cast<decltype(&ew_can_translate)>(GetProcAddress(embedMod, "ew_can_translate"));
-        gMaxSupported = reinterpret_cast<decltype(&ew_max_supported)>(GetProcAddress(embedMod, "ew_max_supported"));
-        gUiQuery      = reinterpret_cast<decltype(&ew_ui_query)>(GetProcAddress(embedMod, "ew_ui_query"));
-        gUiCommand    = reinterpret_cast<decltype(&ew_ui_command)>(GetProcAddress(embedMod, "ew_ui_command"));
-        gTick         = reinterpret_cast<decltype(&ew_tick)>(GetProcAddress(embedMod, "ew_tick"));
-        gPacket       = reinterpret_cast<decltype(&ew_packet)>(GetProcAddress(embedMod, "ew_packet"));
-        gStop         = reinterpret_cast<decltype(&ew_stop)>(GetProcAddress(embedMod, "ew_stop"));
+        gSetLogSink   = reinterpret_cast<decltype(&verspan_set_log_sink)>(GetProcAddress(embedMod, "verspan_set_log_sink"));
+        gStart        = reinterpret_cast<decltype(&verspan_start)>(GetProcAddress(embedMod, "verspan_start"));
+        gCanTranslate = reinterpret_cast<decltype(&verspan_can_translate)>(GetProcAddress(embedMod, "verspan_can_translate"));
+        gMaxSupported = reinterpret_cast<decltype(&verspan_max_supported)>(GetProcAddress(embedMod, "verspan_max_supported"));
+        gUiQuery      = reinterpret_cast<decltype(&verspan_ui_query)>(GetProcAddress(embedMod, "verspan_ui_query"));
+        gUiCommand    = reinterpret_cast<decltype(&verspan_ui_command)>(GetProcAddress(embedMod, "verspan_ui_command"));
+        gTick         = reinterpret_cast<decltype(&verspan_tick)>(GetProcAddress(embedMod, "verspan_tick"));
+        gPacket       = reinterpret_cast<decltype(&verspan_packet)>(GetProcAddress(embedMod, "verspan_packet"));
+        gStop         = reinterpret_cast<decltype(&verspan_stop)>(GetProcAddress(embedMod, "verspan_stop"));
 
         if (!gSetLogSink || !gStart || !gCanTranslate || !gMaxSupported || !gUiQuery || !gUiCommand || !gTick ||
             !gPacket || !gStop) {
-            throw std::runtime_error("ew_embed.dll is missing required exports");
+            throw std::runtime_error("verspan_embed.dll is missing required exports");
         }
         gSetLogSink(&logSink);
         return true;
@@ -705,7 +705,7 @@ bool EndWeaveClientMod::load() {
     }
 }
 
-bool EndWeaveClientMod::enable() {
+bool VerSpanMod::enable() {
     if (mEnabled) return true;
     auto& logger = getSelf().getLogger();
     try {
@@ -750,7 +750,7 @@ bool EndWeaveClientMod::enable() {
             gMaxRealmsProtocolStr.clear();
         }
 
-        ew::win::ui::OverlayBridge uiBridge;
+        verspan::win::ui::OverlayBridge uiBridge;
         uiBridge.queryState = [](std::string& outJson) -> bool {
             if (!gUiQuery) return false;
             std::string buf(65536, '\0');
@@ -762,7 +762,7 @@ bool EndWeaveClientMod::enable() {
         uiBridge.sendCommand = [](const char* cmd, const char* arg) -> bool {
             return gUiCommand && gUiCommand(cmd, arg);
         };
-        uiBridge.onSettingsUpdated = [](const ew::win::ui::RuntimeFeatureSettings& s) {
+        uiBridge.onSettingsUpdated = [](const verspan::win::ui::RuntimeFeatureSettings& s) {
             gEnableExternal.store(s.externalServer, std::memory_order_relaxed);
             gEnableXboxFriend.store(s.xboxFriend, std::memory_order_relaxed);
             gEnableRealms.store(s.realms, std::memory_order_relaxed);
@@ -770,7 +770,7 @@ bool EndWeaveClientMod::enable() {
         };
         gOverlay.bind(std::move(uiBridge));
 
-        ew::win::ui::OverlayCallbacks renderCb;
+        verspan::win::ui::OverlayCallbacks renderCb;
         renderCb.shouldRender = &isOnMainMenu;
         renderCb.onRender     = []() { gOverlay.render(); };
         renderCb.onLog        = &logSink;
@@ -780,7 +780,7 @@ bool EndWeaveClientMod::enable() {
         renderCb.unhookFn = [](void* target, void* detour) {
             ll::memory::unhook(target, detour, false);
         };
-        const bool uiHooked = ew::win::ui::OverlayRenderer::install(std::move(renderCb));
+        const bool uiHooked = verspan::win::ui::OverlayRenderer::install(std::move(renderCb));
         if (uiHooked) {
             MouseDeviceFeedHook::hook();
         }
@@ -800,9 +800,9 @@ bool EndWeaveClientMod::enable() {
     }
 }
 
-bool EndWeaveClientMod::disable() {
+bool VerSpanMod::disable() {
     MouseDeviceFeedHook::unhook();
-    ew::win::ui::OverlayRenderer::uninstall();
+    verspan::win::ui::OverlayRenderer::uninstall();
     gOverlay.reset();
     uninstallRealmsHooks();
     uninstallClientJoinFlowHook();
@@ -831,6 +831,6 @@ bool EndWeaveClientMod::disable() {
 }
 
 }  // namespace
-}  // namespace ew::win
+}  // namespace verspan::win
 
-LL_REGISTER_MOD(ew::win::EndWeaveClientMod, ew::win::EndWeaveClientMod::getInstance());
+LL_REGISTER_MOD(verspan::win::VerSpanMod, verspan::win::VerSpanMod::getInstance());

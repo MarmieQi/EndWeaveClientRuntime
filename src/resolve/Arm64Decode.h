@@ -9,7 +9,7 @@
 #include <cstring>
 #include <string_view>
 
-namespace ew::arm64 {
+namespace verspan::arm64 {
 
 using Word = std::uint32_t;
 
@@ -108,4 +108,4 @@ inline std::size_t findPrologueBackward(std::string_view bytes, std::size_t from
     return SIZE_MAX;
 }
 
-}  // namespace ew::arm64
+}  // namespace verspan::arm64

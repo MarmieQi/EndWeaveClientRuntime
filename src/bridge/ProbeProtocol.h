@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ew::bridge::probe {
+namespace verspan::bridge::probe {
 
 // Normalize host string (trim whitespace, strip surrounding IPv6 brackets).
 std::string normalizeHost(std::string_view raw);
@@ -18,4 +18,4 @@ std::vector<std::string> buildHttpProbeUrls(const std::string& host, int port);
 // Extract positive integer "protocol" from /v1/join JSON body; returns 0 on failure.
 int parseHttpJoinProtocol(std::string_view json);
 
-} // namespace ew::bridge::probe
+} // namespace verspan::bridge::probe

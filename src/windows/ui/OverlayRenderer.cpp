@@ -32,7 +32,7 @@
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
-namespace ew::win::ui {
+namespace verspan::win::ui {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -214,7 +214,7 @@ void applyStyleAndFonts() {
     ImFontGlyphRangesBuilder builder;
     builder.AddRanges(io.Fonts->GetGlyphRangesDefault());
     builder.AddText("\xE2\x97\x8F\xE2\x86\x91");  // ● ↑
-    ew::i18n::visit([](const char*, const char* value, void* context) {
+    verspan::i18n::visit([](const char*, const char* value, void* context) {
         static_cast<ImFontGlyphRangesBuilder*>(context)->AddText(value);
     }, &builder, true);
     builder.BuildRanges(&glyphs);
@@ -566,7 +566,7 @@ bool resolveDxgiVtables(void*& outPresent, void*& outResize, void*& outExec12) {
     wc.cbSize        = sizeof(wc);
     wc.lpfnWndProc   = DefWindowProcW;
     wc.hInstance     = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"EWOverlayDummyWndClass";
+    wc.lpszClassName = L"VerSpanOverlayDummyWndClass";
     RegisterClassExW(&wc);
 
     HWND dummy = CreateWindowExW(
@@ -734,4 +734,4 @@ bool OverlayRenderer::wantsCaptureKeyboard() {
            gWantCaptureKeyboard.load(std::memory_order_relaxed);
 }
 
-}  // namespace ew::win::ui
+}  // namespace verspan::win::ui

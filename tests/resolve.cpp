@@ -11,7 +11,7 @@ int main(int argc, char** argv) {
     std::ifstream input(argv[1], std::ios::binary);
     input.exceptions(std::ios::failbit | std::ios::badbit);
     std::vector<std::string> backing;
-    std::vector<ew::Segment> segments;
+    std::vector<verspan::Segment> segments;
     backing.reserve((argc-2)/3);
     for (int i=2; i<argc; i+=3) {
         auto address = std::stoull(argv[i]);
@@ -21,11 +21,11 @@ int main(int argc, char** argv) {
         segments.push_back({address,bytes,true});
     }
     try {
-        auto c = ew::resolve(segments);
+        auto c = verspan::resolve(segments);
         // A rebased image must change only the function address.
         constexpr std::uintptr_t slide = 0x7300000000;
         for (auto& segment : segments) segment.address += slide;
-        auto moved = ew::resolve(segments);
+        auto moved = verspan::resolve(segments);
         if (c.requestNetworkSettings != moved.requestNetworkSettings ||
             moved.playerIdentity != c.playerIdentity + slide || moved.clientUuid != c.clientUuid + slide) return 11;
         std::cerr << "RequestNetworkSettings=" << c.requestNetworkSettings << " identity=" << std::hex

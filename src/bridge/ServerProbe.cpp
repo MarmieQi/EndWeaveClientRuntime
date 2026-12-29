@@ -11,7 +11,7 @@
 #include <string>
 #include <thread>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 namespace {
 
 constexpr int kHttpTimeoutMs = 500;
@@ -115,4 +115,4 @@ void ServerProbe::cancel() {
     state->cv.notify_all();
 }
 
-} // namespace ew::bridge
+} // namespace verspan::bridge

@@ -5,7 +5,7 @@
 
 #include <cctype>
 
-namespace ew::bridge::probe {
+namespace verspan::bridge::probe {
 namespace {
 
 constexpr int kMaxProtocol = 100000;
@@ -67,4 +67,4 @@ int parseHttpJoinProtocol(std::string_view json) {
     return 0;
 }
 
-} // namespace ew::bridge::probe
+} // namespace verspan::bridge::probe

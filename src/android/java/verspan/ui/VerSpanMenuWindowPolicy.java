@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Adapted from LHolo backport/26.60. Keep focus for the mirror URL editor.
-package ew.ui;
+package verspan.ui;
 
 import android.app.Activity;
 import android.graphics.PixelFormat;
@@ -18,8 +18,8 @@ import android.view.WindowManager;
  * rotation and multi-window bounds; no physical display size or device offset
  * is substituted for the actual view dimensions consumed by native rendering.
  */
-final class EwMenuWindowPolicy {
-    private EwMenuWindowPolicy() {}
+final class VerSpanMenuWindowPolicy {
+    private VerSpanMenuWindowPolicy() {}
 
     static WindowManager.LayoutParams create(Activity activity) {
         WindowManager.LayoutParams params = new WindowManager.LayoutParams();

@@ -24,7 +24,7 @@ for folder in (root.parent / "windows/ui", root.parent / "android/java", root.pa
         if source.suffix not in {".java", ".cpp", ".py"}:
             continue
         text = source.read_text(encoding="utf8")
-        keys = set(re.findall(r'(?:\btr|EwText\.format|i18n::format)\("([\w.]+)"', text))
+        keys = set(re.findall(r'(?:\btr|VerSpanText\.format|i18n::format)\("([\w.]+)"', text))
         if source.name == "package_manager.py":
             keys.update(re.findall(r'"((?:status|error|pending)\.\w+)"', text))
         if keys - expected.keys():
@@ -33,7 +33,7 @@ for folder in (root.parent / "windows/ui", root.parent / "android/java", root.pa
 def literal(s):
     return json.dumps(s, ensure_ascii=False)
 
-code = ['namespace ew::i18n {', 'inline constexpr const char* locales[] = {' + ','.join(map(literal, languages)) + '};',
+code = ['namespace verspan::i18n {', 'inline constexpr const char* locales[] = {' + ','.join(map(literal, languages)) + '};',
         'struct Entry { const char* key; const char* text[sizeof(locales)/sizeof(*locales)]; };',
         'inline constexpr Entry entries[] = {']
 for k in sorted(expected):

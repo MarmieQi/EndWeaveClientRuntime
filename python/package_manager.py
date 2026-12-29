@@ -173,7 +173,7 @@ class PackageManager:
             RELEASES_API,
             headers={
                 "Accept": "application/vnd.github+json",
-                "User-Agent": "EndWeaveClientRuntime",
+                "User-Agent": "VerSpan",
             },
         )
         with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
@@ -373,7 +373,7 @@ class PackageManager:
                 self.task.update(message="status.download", version=version)
                 self.task["progress"] = 0.0
 
-            req = urllib.request.Request(url, headers={"User-Agent": "EndWeaveClientRuntime"})
+            req = urllib.request.Request(url, headers={"User-Agent": "VerSpan"})
             with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as resp:
                 total = int(resp.headers.get("Content-Length") or match.get("size") or 0)
                 downloaded = 0

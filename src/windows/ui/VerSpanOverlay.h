@@ -6,7 +6,7 @@
 #include <functional>
 #include <string>
 
-namespace ew::win::ui {
+namespace verspan::win::ui {
 
 struct RuntimeFeatureSettings {
     bool        externalServer{true};
@@ -23,7 +23,7 @@ struct OverlayBridge {
     std::function<void(const RuntimeFeatureSettings&)>       onSettingsUpdated;
 };
 
-class EndWeaveOverlay {
+class VerSpanOverlay {
 public:
     void bind(OverlayBridge bridge);
     void reset();
@@ -95,4 +95,4 @@ private:
     std::string mTaskError;
 };
 
-}  // namespace ew::win::ui
+}  // namespace verspan::win::ui

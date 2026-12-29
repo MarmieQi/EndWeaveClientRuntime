@@ -1,20 +1,20 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-final class EwText {
+final class VerSpanText {
     private static final Map<String, String> strings = new LinkedHashMap<>();
 
     static String preference = "auto";
 
     static boolean refresh() {
-        String[] entries = EwNativeBridge.nativeCatalog(preference);
+        String[] entries = VerSpanNativeBridge.nativeCatalog(preference);
         boolean changed = false;
         for (int i = 0; i < entries.length; i += 2) {
             String value = entries[i + 1];
