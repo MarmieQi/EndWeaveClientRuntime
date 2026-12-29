@@ -98,6 +98,10 @@ void readProtocolAndRealms(const Segment& segment, std::size_t offset, Client& r
         return;
     }
     if (headerAddr < segment.address || headerAddr - segment.address + 0x18 > segment.bytes.size()) return;
+    // The linker may route BL through a single B veneer.
+    const Word first = arm64::readWord(segment.bytes, headerAddr - segment.address);
+    arm64::decodeDirectBranch(first, headerAddr, headerAddr, false);
+    if (headerAddr < segment.address || headerAddr - segment.address + 0x18 > segment.bytes.size()) return;
     // Validate RequestBuilder::header: TBZ W3, #0, ... at +0x14
     if ((arm64::readWord(segment.bytes, headerAddr - segment.address + 0x14) & 0xFFF8001Fu) != 0x36000003u) {
         return;
@@ -136,12 +140,23 @@ void readProtocolAndRealms(const Segment& segment, std::size_t offset, Client& r
     }
 }
 
+template <std::size_t N>
+bool matchOpsAt(View data, std::size_t offset, const spec::Op (&ops)[N]) {
+    if (offset + N * 4 > data.size()) return false;
+    Word code[N];
+    std::memcpy(code, data.data() + offset, sizeof code);
+    for (std::size_t n = 0; n < N; ++n) {
+        if ((code[n] & ops[n].mask) != ops[n].bits) return false;
+    }
+    return true;
+}
+
 void readClientJoinFlow(const Segment& seg, std::size_t offset, Client& result, int& protoMinus1) {
     if (offset < 4 || offset + 32 > seg.bytes.size()) return;
-    if (std::memcmp(seg.bytes.data() + offset, spec::clientJoinFlowBody.data(),
-                    sizeof(spec::clientJoinFlowBody)) != 0) {
-        return;
-    }
+    if (!matchOpsAt(seg.bytes, offset, spec::clientJoinFlowBody)) return;
+    std::size_t slotBytes{};
+    if (!arm64::decodeLdrXImm(arm64::readWord(seg.bytes, offset + 4), 8, 8, slotBytes) ||
+        slotBytes < 2 * sizeof(std::uintptr_t)) return;
     std::size_t ctxOff = 0, protoOff = 0;
     int cmpImm = 0;
     if (!arm64::decodeLdrXImm(arm64::readWord(seg.bytes, offset - 4), 0, 0, ctxOff)) return;
@@ -152,6 +167,7 @@ void readClientJoinFlow(const Segment& seg, std::size_t offset, Client& result, 
     if (result.clientJoinFlowStep1) throw std::runtime_error("ambiguous Social::ClientJoinFlow Step 1");
     result.clientJoinFlowStep1 = seg.address + entryOff;
     result.joinContextOffset = ctxOff;
+    result.gameInfoSlot = slotBytes / sizeof(std::uintptr_t);
     result.gameInfoProtocolOffset = protoOff;
     protoMinus1 = cmpImm;
 }
@@ -170,15 +186,30 @@ void readWorldMembers(const char* data, Client& result) {
     result.remoteServer = displacement(6);
 }
 
-template <std::size_t N>
-bool matchOpsAt(View data, std::size_t offset, const spec::Op (&ops)[N]) {
-    if (offset + N * 4 > data.size()) return false;
-    Word code[N];
-    std::memcpy(code, data.data() + offset, sizeof code);
-    for (std::size_t n = 0; n < N; ++n) {
-        if ((code[n] & ops[n].mask) != ops[n].bits) return false;
+void readJoinBuilder(const Segment& seg, std::size_t offset, Client& client, bool& ambiguous) {
+    const auto code = seg.bytes;
+    if (ambiguous || !matchOpsAt(code, offset, spec::joinPath)) return;
+    const auto end = std::min(code.size(), offset + 0x380);
+    std::uintptr_t candidate{};
+    for (auto i = offset; i + 8 <= end; i += 4) {
+        if (matchOpsAt(code, i, spec::joinBuilder)) {
+            const auto call = i + 4 * sizeof(Word);
+            std::uintptr_t target{};
+            if (!arm64::decodeBranchLinkTarget(arm64::readWord(code, call), seg.address + call, target) ||
+                target < seg.address || target - seg.address >= code.size() ||
+                !matchOpsAt(code, target - seg.address + 0x20, spec::urlStringCopy)) return;
+            if (candidate && target != candidate) return;
+            candidate = target;
+        }
+        if (!candidate) continue;
+        const auto literal = arm64::decodeAdrpAddPair(seg.address + i, arm64::readWord(code, i),
+                                                    arm64::readWord(code, i + 4));
+        if (literal < seg.address || literal - seg.address >= code.size() ||
+            !code.substr(literal - seg.address).starts_with("NetherNetHttpClient::getTimeout")) continue;
+        ambiguous = client.requestBuilderUrl && client.requestBuilderUrl != candidate;
+        client.requestBuilderUrl = ambiguous ? 0 : candidate;
+        return;
     }
-    return true;
 }
 
 void readIdentityCalls(const Segment& seg, std::size_t offset, Client& client) {
@@ -225,15 +256,16 @@ bool validateReceivePacketShape(const Segment& seg, std::uintptr_t fnAddr) {
 
 bool validateSendPacketShape(const Segment& seg, std::uintptr_t fnAddr) {
     // Any BatchedNetworkPeer::sendPacket inspects libc++ std::string SSO flag:
-    // TST Wn, #1 (0x7200001F mask 0xFFFFFC1F) and LSR Xm, Xn, #1 (0xD341FC00 mask 0xFFFFFC00).
+    // LSR Xm, Xn, #1 and ANDS Wd, Wn, #1 (TST when Wd is WZR).
     const std::size_t base = fnAddr - seg.address;
     const std::size_t end = std::min(base + 32 * 4, seg.bytes.size());
-    bool hasTst = false, hasLsr = false;
+    std::uint32_t flags = 0, lengths = 0;
     for (std::size_t p = base; p + 4 <= end; p += 4) {
         const Word w = arm64::readWord(seg.bytes, p);
-        if ((w & 0xFFFFFC1Fu) == 0x7200001Fu) hasTst = true;
-        if ((w & 0xFFFFFC00u) == 0xD341FC00u) hasLsr = true;
-        if (hasTst && hasLsr) return true;
+        const auto source = 1u << ((w >> 5) & 31u);
+        if ((w & 0xFFFFFC00u) == 0x72000000u) flags |= source;
+        if ((w & 0xFFFFFC00u) == 0xD341FC00u) lengths |= source;
+        if (flags & lengths) return true;
     }
     return false;
 }
@@ -284,6 +316,7 @@ bool resolvePeerFromVtable(std::span<const Segment> segments, std::uintptr_t des
 
 Client resolve(std::span<const Segment> segments) {
     Client result;
+    bool ambiguousJoinBuilder = false;
     int joinFlowProtoMinus1 = 0;
     std::uintptr_t fallbackSend = 0, fallbackRecv = 0;
 
@@ -306,9 +339,12 @@ Client resolve(std::span<const Segment> segments) {
                 arm64::decodeBranchLinkTarget(arm64::readWord(data,i+44), segment.address+i+44, lang.copy);
                 lang.slot = (arm64::readWord(data,i+24) >> 10) & 0xfff;
             }
-            if (w == spec::screenBody.front() && i >= spec::screenPrefixWords * sizeof(Word) &&
-                i + sizeof(spec::screenBody) <= data.size() &&
-                !std::memcmp(data.data() + i, spec::screenBody.data(), sizeof(spec::screenBody))) {
+            if (w == spec::screenBody.front() && i + sizeof(spec::screenBody) <= data.size()) {
+                const auto matches = [&](const auto& body) {
+                    return std::memcmp(data.data() + i, body.data(), sizeof(body)) == 0;
+                };
+                const unsigned prefix = matches(spec::screenBody) ? 9 : matches(spec::screenBody2670) ? 8 : 0;
+                if (!prefix || i < prefix * sizeof(Word)) continue;
                 for (auto j = i; j + 8 <= data.size() && j < i + 1024; j += 4) {
                     auto a = arm64::readWord(data, j);
                     auto b = arm64::readWord(data, j + 4);
@@ -317,7 +353,7 @@ Client resolve(std::span<const Segment> segments) {
                     if (addr < segment.address || addr - segment.address >= data.size() ||
                         !data.substr(addr - segment.address).starts_with("ScreenChanged")) continue;
                     if (result.screenChanged) throw std::runtime_error("ambiguous ScreenChanged");
-                    result.screenChanged = segment.address + i - spec::screenPrefixWords * sizeof(Word);
+                    result.screenChanged = segment.address + i - prefix * sizeof(Word);
                     break;
                 }
             }
@@ -329,6 +365,7 @@ Client resolve(std::span<const Segment> segments) {
                     result.joinWorld = segment.address + entry;
                 }
             }
+            if (w == spec::joinPath[0].bits) readJoinBuilder(segment, i, result, ambiguousJoinBuilder);
             if (w == spec::worldMembers[0].bits && i + sizeof(spec::worldMembers) <= data.size()) {
                 readWorldMembers(data.data() + i, result);
             }
@@ -363,7 +400,7 @@ Client resolve(std::span<const Segment> segments) {
                 if (result.tickWorld) throw std::runtime_error("ambiguous LocalPlayer::tickWorld");
                 result.tickWorld = segment.address + i - spec::tickPrefixWords * 4;
             }
-            if (w == spec::clientJoinFlowBody.front()) {
+            if (w == spec::clientJoinFlowBody[0].bits) {
                 readClientJoinFlow(segment, i, result, joinFlowProtoMinus1);
             }
             if ((w & spec::protocol[0].mask) == spec::protocol[0].bits &&
@@ -382,6 +419,7 @@ Client resolve(std::span<const Segment> segments) {
     if (result.clientJoinFlowStep1 && joinFlowProtoMinus1 != result.protocol - 1) {
         result.clientJoinFlowStep1 = 0;
         result.joinContextOffset = 0;
+        result.gameInfoSlot = 0;
         result.gameInfoProtocolOffset = 0;
     }
 
@@ -401,9 +439,9 @@ Client resolve(std::span<const Segment> segments) {
     {
         char buf[128];
         if (result.clientJoinFlowStep1) {
-            std::snprintf(buf, sizeof buf, "resolve: Social::ClientJoinFlow -> 0x%llx (ctx=0x%zx, proto=0x%zx)",
+            std::snprintf(buf, sizeof buf, "resolve: Social::ClientJoinFlow -> 0x%llx (ctx=0x%zx, slot=%zu, proto=0x%zx)",
                           static_cast<unsigned long long>(result.clientJoinFlowStep1),
-                          result.joinContextOffset, result.gameInfoProtocolOffset);
+                          result.joinContextOffset, result.gameInfoSlot, result.gameInfoProtocolOffset);
         } else {
             std::snprintf(buf, sizeof buf, "resolve: Social::ClientJoinFlow FAILED (degraded: XboxFriend off)");
         }
@@ -421,6 +459,7 @@ Client resolve(std::span<const Segment> segments) {
         }
         result.ledger.emplace_back(buf);
     }
+    result.ledger.push_back(formatHex("NetherNet::RequestBuilder::url", result.requestBuilderUrl, "join+builder"));
     result.ledger.push_back(formatHex("ScreenChanged", result.screenChanged, "event+body"));
     return result;
 }

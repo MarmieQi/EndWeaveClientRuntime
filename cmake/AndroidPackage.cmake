@@ -28,7 +28,7 @@ add_custom_command(OUTPUT "${runtime_zip}"
 file(READ "${PROJECT_SOURCE_DIR}/manifest.json" mod_manifest)
 string(JSON android_manifest REMOVE "${mod_manifest}" platform)
 string(JSON android_manifest SET "${android_manifest}" type [["preload-native"]])
-string(JSON android_manifest SET "${android_manifest}" minecraft_versions [=[["1.26.6*", "26.6*"]]=])
+string(JSON android_manifest SET "${android_manifest}" minecraft_versions [=[["1.26.7*", "26.7*"]]=])
 set(modName "${PROJECT_NAME}")
 set(modFile "$<TARGET_FILE_NAME:ewclient>")
 set(modVersion "${PROJECT_VERSION}")

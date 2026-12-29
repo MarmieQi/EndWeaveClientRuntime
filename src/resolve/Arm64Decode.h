@@ -33,12 +33,16 @@ inline Word readWord(std::string_view bytes, std::size_t offset) {
     return w;
 }
 
-// BL <target>
-inline bool decodeBranchLinkTarget(Word w, std::uintptr_t insnAddr, std::uintptr_t& targetOut) {
-    if ((w & 0xFC000000u) != 0x94000000u) return false;
+// B / BL <target>
+inline bool decodeDirectBranch(Word w, std::uintptr_t insnAddr, std::uintptr_t& targetOut, bool link) {
+    if ((w & 0xFC000000u) != (link ? 0x94000000u : 0x14000000u)) return false;
     const std::int64_t imm26 = signExtend(w & 0x03FFFFFFu, 26u);
     targetOut = static_cast<std::uintptr_t>(static_cast<std::int64_t>(insnAddr) + imm26 * 4);
     return true;
+}
+
+inline bool decodeBranchLinkTarget(Word w, std::uintptr_t insnAddr, std::uintptr_t& targetOut) {
+    return decodeDirectBranch(w, insnAddr, targetOut, true);
 }
 
 // ADRP Xd, #page ; ADD Xd, Xd, #lo12

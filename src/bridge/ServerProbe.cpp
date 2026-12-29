@@ -10,11 +10,13 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace ew::bridge {
 namespace {
 
 constexpr int kHttpTimeoutMs = 500;
+constexpr int kProtocol26_50 = 2193;
 
 } // namespace
 
@@ -27,9 +29,32 @@ struct ServerProbe::State {
     bool                    done{false};
     int                     result{0};
 
-    void finish(std::uint64_t gen, int protocol) {
+    std::string             endpoint;
+    bool                    bareOnly{false};
+
+    void reset() {
+        ++generation;
+        active = done = bareOnly = false;
+        result = 0;
+        endpoint.clear();
+        cv.notify_all();
+    }
+
+    bool wait(std::unique_lock<std::mutex>& lock, int timeoutMs) {
+        if (!active) return false;
+        const auto gen = generation;
+        if (!done && timeoutMs > 0) {
+            cv.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] {
+                return generation != gen || !active || done;
+            });
+        }
+        return generation == gen && active;
+    }
+
+    void finish(std::uint64_t gen, int protocol, bool legacy) {
         std::lock_guard lock(mutex);
         if (gen != generation || !active) return;
+        bareOnly = legacy;
         result = protocol > 0 ? protocol : 0;
         done   = true;
         cv.notify_all();
@@ -54,65 +79,60 @@ void ServerProbe::start(std::string_view rawHost, int port) {
         return;
     }
 
+    auto urls = probe::buildHttpProbeUrls(host, port);
     ProbeTransport tx;
     std::uint64_t  gen = 0;
     {
         std::lock_guard lock(state->mutex);
-        ++state->generation;
-        state->active = false;
-        state->done   = false;
-        state->result = 0;
-
+        state->reset();
+        state->endpoint = urls.front();
         tx = state->transport;
-        if (!tx.httpGet) {
-            state->cv.notify_all();
-            return;
-        }
+        if (!tx.httpGet) return;
         gen           = state->generation;
         state->active = true;
     }
 
     auto st = state;
-    std::thread([st, tx, gen, host, port] {
+    std::thread([st, tx, gen, urls = std::move(urls)] {
         int found = 0;
-        const auto urls = probe::buildHttpProbeUrls(host, port);
+        bool legacy = false;
         for (const auto& url : urls) {
             if (!st->isCurrent(gen)) break;
             const std::string body = tx.httpGet(url, kHttpTimeoutMs);
             if (!body.empty()) {
                 found = probe::parseHttpJoinProtocol(body);
-                if (found > 0) break;
+                if (found > 0) {
+                    // 26.50 BDS matches the entire HTTP request target, including the query.
+                    if (found == kProtocol26_50 && url == urls.front() && tx.rejectsJoinQuery && st->isCurrent(gen))
+                        legacy = tx.rejectsJoinQuery(url, kHttpTimeoutMs);
+                    break;
+                }
             }
         }
-        st->finish(gen, found);
+        st->finish(gen, found, legacy);
     }).detach();
+}
+
+bool ServerProbe::requiresBareJoin(std::string_view url, int timeoutMs) {
+    const auto query = url.find('?');
+    if (query == url.npos || !url.substr(query).starts_with("?version=") ||
+        url.find("&protocol=", query) == url.npos) return false;
+    std::unique_lock lock(state->mutex);
+    if (!state->active || url.substr(0, query) != state->endpoint) return false;
+    return state->wait(lock, timeoutMs) && state->done && state->bareOnly;
 }
 
 int ServerProbe::resolve(int timeoutMs) {
     std::unique_lock lock(state->mutex);
-    if (!state->active) return 0;
-    const auto gen = state->generation;
-    if (!state->done && timeoutMs > 0) {
-        state->cv.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] {
-            return state->generation != gen || !state->active || state->done;
-        });
-    }
-    if (state->generation != gen || !state->active) return 0;
+    if (!state->wait(lock, timeoutMs)) return 0;
     const int protocol = state->result;
-    ++state->generation;
-    state->active = false;
-    state->done   = false;
-    state->result = 0;
+    state->reset();
     return protocol;
 }
 
 void ServerProbe::cancel() {
     std::lock_guard lock(state->mutex);
-    ++state->generation;
-    state->active = false;
-    state->done   = false;
-    state->result = 0;
-    state->cv.notify_all();
+    state->reset();
 }
 
 } // namespace ew::bridge

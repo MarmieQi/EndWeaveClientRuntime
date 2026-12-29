@@ -23,7 +23,7 @@ with zipfile.ZipFile(package) as archive:
     assert manifest["name"] == lip["info"]["name"]
     assert manifest["entry"] in archive.namelist()
     if platform == "android-arm64":
-        assert manifest["minecraft_versions"] == ["1.26.6*", "26.6*"]
+        assert manifest["minecraft_versions"] == ["1.26.7*", "26.7*"]
     for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"):
         assert archive.read(name) == Path(name).read_bytes()
     wheel, = (n for n in archive.namelist() if n.endswith(".whl"))

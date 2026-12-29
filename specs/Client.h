@@ -11,6 +11,20 @@ inline constexpr std::string_view protocolHeader = "X-NetworkProtocolVersion";
 
 struct Op { std::uint32_t bits, mask; };
 inline constexpr std::string_view requestName = "RequestNetworkSettingsPacket";
+// NetherNetHttpClient materializes "/v1/join" inline, then builds the GET request.
+inline constexpr Op joinPath[] = {
+    {0xd28ec5e9, ~0u}, {0x8b190348, ~0u}, {0xf2a5e629, ~0u}, {0x3900211f, ~0u},
+    {0xf2cded49, ~0u}, {0xf2edcd29, ~0u}, {0xf9000109, ~0u}
+};
+inline constexpr Op joinBuilder[] = {
+    {0x910003e0, 0xffc003ff}, {0x94000000, 0xfc000000},
+    {0x910003e0, 0xffc003ff}, {0x910003e1, 0xffc003ff}, {0x94000000, 0xfc000000},
+    {0x910003e0, 0xffc003ff}, {0x94000000, 0xfc000000},
+    {0x910003e0, 0xffc003ff}, {0x52800141, ~0u}
+};
+inline constexpr Op urlStringCopy[] = {
+    {0x39400028, ~0u}, {0x37000008, 0xfff8001f}, {0x3dc00020, ~0u}, {0xf9400828, ~0u}
+};
 // Adjacent getId and getName leaf functions. Decode the ID and resolve the literal.
 inline constexpr Op packetAccessors[] = {
     {0x52800000, 0xffe0001f}, {0xd65f03c0, ~0u},
@@ -63,7 +77,9 @@ inline constexpr Op currentLanguage[] = {
 inline constexpr std::array<std::uint32_t, 7> screenBody = {
     0xd53bd059, 0xaa0303f7, 0xaa0203f3, 0xf9401728, 0xaa0003f5, 0xaa0103f6, 0xf81e03a8
 };
-inline constexpr std::size_t screenPrefixWords = 9;
+inline constexpr std::array<std::uint32_t, 7> screenBody2670 = {
+    0xd53bd059, 0xaa0303f4, 0xaa0203f3, 0xf9401728, 0xaa0003f6, 0xaa0103f7, 0xf81f03a8
+};
 
 // LocalPlayer::tickWorld(Tick const&). Match inside the function so a
 // pre-existing Preloader hook at its entry does not change the match.
@@ -106,9 +122,9 @@ inline constexpr std::array<std::uint32_t, 6> destroyPeerBody = {
     0x52800408, 0x910003e0, 0xf9400009, 0xf8686928, 0xd63f0100, 0xd5033bbf
 };
 // Social::ClientJoinFlow Step 1 (tail-called from ClientJoinFlow::update):
-// LDR X8,[X0]; LDR X8,[X8,#0x18]; BLR X8; MOV X20,X0 (preceded by LDR X0,[X0,#ctx]).
-inline constexpr std::array<std::uint32_t, 4> clientJoinFlowBody = {
-    0xf9400008, 0xf9400d08, 0xd63f0100, 0xaa0003f4
+// LDR X8,[X0]; LDR X8,[X8,#slot]; BLR X8; MOV X20,X0 (preceded by LDR X0,[X0,#ctx]).
+inline constexpr Op clientJoinFlowBody[] = {
+    {0xf9400008, ~0u}, {0xf9400108, 0xffc003ff}, {0xd63f0100, ~0u}, {0xaa0003f4, ~0u}
 };
 // Realms::GenericRequestHandler::send: libc++ std::string auth.empty() check at +0x2c.
 inline constexpr std::array<std::uint32_t, 5> realmsSendAuthCheck = {

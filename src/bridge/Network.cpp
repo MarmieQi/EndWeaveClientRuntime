@@ -38,6 +38,7 @@ struct RealmsSendRet {
 using RealmsSend = RealmsSendRet (*)(void*, const std::string&);
 using RequestHeader = void* (*)(void*, const std::string&, const std::string&, bool);
 
+Hook joinUrlHook;
 Hook sender, receiver, destructor, joiner, joinFlowHook, realmsSendHook, requestHeaderHook;
 PacketSession session;
 ServerProbe probe;
@@ -45,7 +46,7 @@ const void* (*playerIdentity)(const void*);
 PlayerUuid (*clientUuid)(const void*);
 std::mutex gate;
 std::size_t externalPort, externalProtocol, externalAddress, remoteProtocol;
-std::size_t joinContextOffset, gameInfoProtocolOffset, realmsUrlOffset;
+std::size_t joinContextOffset, gameInfoSlot, gameInfoProtocolOffset, realmsUrlOffset;
 int localProtocol{};
 decltype(&ew_can_translate) canTranslate{};
 int maxRealmsProtocol{};
@@ -66,7 +67,7 @@ void joinFlowStep1(void* self) {
         if (joinCtx) {
             using GetGameInfo = void* (*)(void*);
             auto vtable = *reinterpret_cast<void***>(joinCtx);
-            void* gameInfo = reinterpret_cast<GetGameInfo>(vtable[3])(joinCtx);
+            void* gameInfo = reinterpret_cast<GetGameInfo>(vtable[gameInfoSlot])(joinCtx);
             if (gameInfo) {
                 auto* ptr = reinterpret_cast<int*>(static_cast<char*>(gameInfo) + gameInfoProtocolOffset);
                 int realProto = *ptr;
@@ -137,6 +138,17 @@ void* requestHeader(void* builder, const std::string& key, const std::string& va
         }
     }
     return reinterpret_cast<RequestHeader>(requestHeaderHook.original)(builder, key, value, replace);
+}
+
+void* setRequestUrl(void* builder, const std::string& url) {
+    using SetUrl = void* (*)(void*, const std::string&);
+    auto original = reinterpret_cast<SetUrl>(joinUrlHook.original);
+    if (enableExternal.load(std::memory_order_relaxed) && url.starts_with("http://") &&
+        probe.requiresBareJoin(url, 1100)) {
+        __android_log_write(ANDROID_LOG_INFO, "EWClient", "Legacy join: removing query after HTTP 404");
+        return original(builder, url.substr(0, url.find('?')));
+    }
+    return original(builder, url);
 }
 
 void joinWorld(void* self, const char* world, ServerType type, void* target,
@@ -268,6 +280,7 @@ bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
     externalAddress = client.externalServer + offsetof(ExternalPrefix, address);
     remoteProtocol = client.remoteServer + offsetof(RemotePrefix, protocol);
     joinContextOffset = client.joinContextOffset;
+    gameInfoSlot = client.gameInfoSlot;
     gameInfoProtocolOffset = client.gameInfoProtocolOffset;
     realmsUrlOffset = client.realmsUrlOffset;
     localProtocol = client.protocol;
@@ -285,7 +298,11 @@ bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
     }
 
     std::string attached = "ServerWorldJoiner";
-    if (client.clientJoinFlowStep1 && client.joinContextOffset && client.gameInfoProtocolOffset) {
+    if (client.requestBuilderUrl && joinUrlHook.install(client.requestBuilderUrl, reinterpret_cast<void*>(&setRequestUrl)))
+        attached += ", JoinURL";
+    else
+        __android_log_write(ANDROID_LOG_WARN, "EWClient", "Legacy join URL hook unavailable");
+    if (client.clientJoinFlowStep1 && client.joinContextOffset && client.gameInfoSlot && client.gameInfoProtocolOffset) {
         if (joinFlowHook.install(client.clientJoinFlowStep1, reinterpret_cast<void*>(&joinFlowStep1))) {
             attached += ", XboxFriend";
         } else {
@@ -325,7 +342,8 @@ bool detachNetwork() {
         std::lock_guard lock(gate);
         session.reset();
     }
-    bool ok = requestHeaderHook.detach();
+    bool ok = joinUrlHook.detach();
+    ok = requestHeaderHook.detach() && ok;
     ok = realmsSendHook.detach() && ok;
     ok = joinFlowHook.detach() && ok;
     ok = sender.detach() && ok;

@@ -30,7 +30,7 @@ namespace ew::bridge {
 namespace {
 
 // Plain HTTP/1.1 GET via raw POSIX TCP socket (never blocked by Android Cleartext NetworkSecurityPolicy).
-std::string posixHttpGet(const std::string& url, int timeoutMs) {
+std::string posixHttpGet(const std::string& url, int timeoutMs, int* statusOut = nullptr) {
     constexpr std::string_view kHttp = "http://";
     if (!url.starts_with(kHttp)) return {};
     std::string_view rest = std::string_view(url).substr(kHttp.size());
@@ -106,6 +106,7 @@ std::string posixHttpGet(const std::string& url, int timeoutMs) {
     const auto sp = response.find(' ');
     if (sp == std::string::npos || sp + 4 > hdrEnd) return {};
     const int status = std::atoi(response.substr(sp + 1, 3).c_str());
+    if (statusOut) *statusOut = status;
     if (status < 200 || status >= 300) return {};
     return response.substr(hdrEnd + 4);
 }
@@ -179,6 +180,12 @@ std::string jniHttpsGet(const std::string& url, int timeoutMs) {
     return body;
 }
 
+bool rejectsJoinQuery(const std::string& url, int timeoutMs) {
+    int status = 0;
+    posixHttpGet(url + "?version=1", timeoutMs, &status);
+    return status == 404;
+}
+
 std::string androidHttpGet(const std::string& url, int timeoutMs) {
     if (url.starts_with("http://")) return posixHttpGet(url, timeoutMs);
     if (url.starts_with("https://")) return jniHttpsGet(url, timeoutMs);
@@ -188,7 +195,7 @@ std::string androidHttpGet(const std::string& url, int timeoutMs) {
 } // namespace
 
 ProbeTransport defaultProbeTransport() {
-    return ProbeTransport{&androidHttpGet};
+    return ProbeTransport{&androidHttpGet, &rejectsJoinQuery};
 }
 
 } // namespace ew::bridge

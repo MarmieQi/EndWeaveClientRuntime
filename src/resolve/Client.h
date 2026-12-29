@@ -29,7 +29,8 @@ struct Client {
     std::size_t externalServer{}, remoteServer{};
     std::uintptr_t sendPacket{}, receivePacket{}, destroyPeer{};
     std::uintptr_t clientJoinFlowStep1{};
-    std::size_t joinContextOffset{}, gameInfoProtocolOffset{};
+    std::size_t joinContextOffset{}, gameInfoSlot{}, gameInfoProtocolOffset{};
+    std::uintptr_t requestBuilderUrl{};
     std::uintptr_t realmsSend{}, requestBuilderHeader{};
     std::size_t realmsUrlOffset{};
     std::vector<std::string> ledger;
