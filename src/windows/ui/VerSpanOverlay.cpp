@@ -158,6 +158,9 @@ void VerSpanOverlay::syncState(bool force) {
             mSettings.xboxFriend       = s.value("xbox_friend", true);
             mSettings.realms           = s.value("realms", true);
             mSettings.fallbackProtocol = std::max(0, s.value("fallback_protocol", 0));
+            mMirrorPresets = j.value("mirror_presets", std::vector<std::string>{});
+            mSettings.mirrorEnabled = s.value("mirror_enabled", false);
+            mSettings.mirrorPreset = s.value("mirror_preset", "");
             const std::string mirror = s.value("mirror_prefix", "");
             if (!mHasState || mirror != mSettings.mirrorPrefix) {
                 mSettings.mirrorPrefix = mirror;
@@ -230,7 +233,7 @@ void VerSpanOverlay::renderFloatingPill() {
             ImGui::Dummy(ImVec2(2 * radius, height));
             ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(pos.x + radius, pos.y + height * 0.5f), radius, color);
             ImGui::SameLine();
-            ImGui::Text("VerSpan %s", label);
+            ImGui::Text("EndWeave %s", label);
         };
         if (mStateReadFailed) {
             status(IM_COL32(248, 113, 113, 255), tr("pill.statusFailed"));
@@ -542,14 +545,33 @@ void VerSpanOverlay::renderSettingsTab() {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
-    ImGui::TextDisabled("%s", tr("windows.mirror"));
-    const float saveBtnW = buttonWidth(tr("action.save")) + ImGui::GetStyle().ItemSpacing.x;
-    ImGui::SetNextItemWidth(-saveBtnW);
-    ImGui::InputTextWithHint("##MirrorPrefix", "https://gh-proxy.com/", mMirrorBuf, sizeof(mMirrorBuf));
-    ImGui::SameLine();
-    if (ImGui::Button(tr("action.save"))) {
-        mSettings.mirrorPrefix = mMirrorBuf;
-        changed                = true;
+    changed |= ImGui::Checkbox(tr("settings.mirror"), &mSettings.mirrorEnabled);
+    if (mSettings.mirrorEnabled) {
+        auto& preset = mSettings.mirrorPreset;
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::BeginCombo("##MirrorPreset", preset.empty() ? tr("settings.custom") : preset.c_str())) {
+            for (const auto& host : mMirrorPresets) {
+                if (ImGui::Selectable(host.c_str(), preset == host)) {
+                    preset = host;
+                    changed = true;
+                }
+            }
+            if (ImGui::Selectable(tr("settings.custom"), preset.empty())) {
+                preset.clear();
+                changed = true;
+            }
+            ImGui::EndCombo();
+        }
+        if (preset.empty()) {
+            const float saveBtnW = buttonWidth(tr("action.save")) + ImGui::GetStyle().ItemSpacing.x;
+            ImGui::SetNextItemWidth(-saveBtnW);
+            ImGui::InputTextWithHint("##MirrorPrefix", "https://gh-proxy.org/", mMirrorBuf, sizeof(mMirrorBuf));
+            ImGui::SameLine();
+            if (ImGui::Button(tr("action.save"))) {
+                mSettings.mirrorPrefix = mMirrorBuf;
+                changed                = true;
+            }
+        }
     }
 
     if (changed && mBridge.sendCommand) {
@@ -558,6 +580,8 @@ void VerSpanOverlay::renderSettingsTab() {
             {"xbox_friend", mSettings.xboxFriend},
             {"realms", mSettings.realms},
             {"fallback_protocol", mSettings.fallbackProtocol},
+            {"mirror_enabled", mSettings.mirrorEnabled},
+            {"mirror_preset", mSettings.mirrorPreset},
             {"mirror_prefix", mSettings.mirrorPrefix},
         };
         mBridge.sendCommand("set_settings", j.dump().c_str());

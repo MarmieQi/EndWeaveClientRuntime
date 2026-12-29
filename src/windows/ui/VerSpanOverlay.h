@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace verspan::win::ui {
 
@@ -13,6 +14,8 @@ struct RuntimeFeatureSettings {
     bool        xboxFriend{true};
     bool        realms{true};
     int         fallbackProtocol{0};
+    bool        mirrorEnabled{false};
+    std::string mirrorPreset;
     std::string mirrorPrefix;
     std::string language{"auto"};
 };
@@ -85,6 +88,7 @@ private:
     std::vector<ReleaseEntry> mReleases;
 
     RuntimeFeatureSettings mSettings;
+    std::vector<std::string> mMirrorPresets;
     char                   mMirrorBuf[256]{};
 
     bool        mTaskBusy{false};

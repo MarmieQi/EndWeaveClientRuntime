@@ -11,6 +11,7 @@ import ssl
 import sys
 import sysconfig
 import threading
+import urllib.parse
 import urllib.request
 from zipfile import ZipFile
 
@@ -61,14 +62,43 @@ def _ssl_context() -> ssl.SSLContext:
 PENDING_DIR = ".pending"
 SETTINGS_FILE = "runtime_ui.json"
 
+MIRROR_PRESETS = (
+    "gh.bibk.top",
+    "gh-proxy.org",
+    "v4.gh-proxy.org",
+    "v6.gh-proxy.org",
+    "cdn.gh-proxy.org",
+    "axisnow.gh-proxy.org",
+    "ghproxy.vip",
+    "gh.jjj.gv.uy",
+    "mousegithubproxy.cc.cd",
+)
+
 DEFAULT_SETTINGS = {
     "external_server": True,
     "xbox_friend": True,
     "realms": True,
     "fallback_protocol": 0,
+    "mirror_enabled": False,
+    "mirror_preset": MIRROR_PRESETS[0],
     "mirror_prefix": "",
     "language": "auto",
 }
+
+
+def _download_url(url: str, settings: dict) -> str:
+    if not settings["mirror_enabled"]:
+        return url
+    prefix = (settings["mirror_preset"] or settings["mirror_prefix"]).strip()
+    if not prefix:
+        return url
+    if "://" not in prefix:
+        prefix = "https://" + prefix
+    parts = urllib.parse.urlsplit(prefix)
+    if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
+            or parts.query or parts.fragment or any(c.isspace() for c in prefix)):
+        raise ValueError("Invalid GitHub proxy URL")
+    return prefix.rstrip("/") + "/" + url
 
 
 def _validate_wheel_file(path: Path, filename: str | None = None) -> tuple[str, str]:
@@ -291,6 +321,7 @@ class PackageManager:
                 "installed": installed,
                 "pending": self._pending,
                 "settings": dict(self.settings),
+                "mirror_presets": MIRROR_PRESETS,
                 "releases": list(self.releases),
                 "task": dict(self.task),
                 "latest_version": self._latest_version,
@@ -351,18 +382,13 @@ class PackageManager:
         try:
             with self._lock:
                 match = next((r for r in self.releases if r["version"] == version), None)
-                mirror = str(self.settings.get("mirror_prefix", "")).strip()
+                settings = dict(self.settings)
             if match is None:
                 with self._lock:
                     self.task.update(busy=False, message="error.version", version=version, error="")
                 return
 
-            url = match["url"]
-            if mirror:
-                if not mirror.endswith("/"):
-                    mirror += "/"
-                url = mirror + url
-
+            url = _download_url(match["url"], settings)
             fname = match["filename"]
             pending_dir = self.plugins_dir / PENDING_DIR
             pending_dir.mkdir(exist_ok=True)

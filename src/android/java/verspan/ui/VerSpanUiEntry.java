@@ -91,6 +91,8 @@ public final class VerSpanUiEntry implements Application.ActivityLifecycleCallba
     private static boolean sValXbox = true;
     private static boolean sValRealms = true;
     private static int sValFallback = 0;
+    private static boolean sMirrorEnabled;
+    private static String sMirrorPreset;
     private static EditText sEditMirror;
     private static boolean sSettingsBound;
 
@@ -207,7 +209,7 @@ public final class VerSpanUiEntry implements Application.ActivityLifecycleCallba
         pill.addView(dot, dotLp);
 
         TextView title = new TextView(act);
-        title.setText("VerSpan");
+        title.setText("EndWeave");
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(C_TEXT_PRIMARY);
@@ -757,19 +759,24 @@ public final class VerSpanUiEntry implements Application.ActivityLifecycleCallba
         addToggleRow(act, tr("settings.friends"), tr("settings.friendHint"), sValXbox, v -> sValXbox = v);
         addToggleRow(act, tr("settings.realms"), tr("settings.realmHint"), sValRealms, v -> sValRealms = v);
 
+        JSONArray presets = st.optJSONArray("mirror_presets");
+        java.util.List<String> hosts = new java.util.ArrayList<>();
+        for (int i = 0; presets != null && i < presets.length(); ++i) {
+            hosts.add(presets.optString(i));
+        }
+        sMirrorEnabled = set != null && set.optBoolean("mirror_enabled", false);
+        sMirrorPreset = set != null ? set.optString("mirror_preset", "") : "";
+        int selected = hosts.indexOf(sMirrorPreset);
+        int custom = hosts.size();
+        hosts.add(tr("settings.custom"));
+
         LinearLayout mirrorCard = new LinearLayout(act);
         mirrorCard.setOrientation(LinearLayout.VERTICAL);
-        mirrorCard.setPadding(unit(act, 10), unit(act, 8), unit(act, 10), unit(act, 8));
-        mirrorCard.setBackground(box(C_BG_ELEVATED, C_BORDER, unit(act, 1), unit(act, 7)));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.topMargin = unit(act, 7);
-
-        TextView mLbl = new TextView(act);
-        mLbl.setText(tr("settings.mirror"));
-        mLbl.setTextSize(TypedValue.COMPLEX_UNIT_PX, menuDensity(act) * 13);
-        mLbl.setTextColor(C_TEXT_SECONDARY);
-        mirrorCard.addView(mLbl);
+        mirrorCard.setVisibility(sMirrorEnabled ? View.VISIBLE : View.GONE);
+        addToggleRow(act, tr("settings.mirror"), tr("settings.mirrorHint"), sMirrorEnabled, enabled -> {
+            sMirrorEnabled = enabled;
+            mirrorCard.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        });
 
         LinearLayout inputRow = new LinearLayout(act);
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -781,7 +788,7 @@ public final class VerSpanUiEntry implements Application.ActivityLifecycleCallba
         sEditMirror = new EditText(act);
         sEditMirror.setSingleLine(true);
         sEditMirror.setText(mirror);
-        sEditMirror.setHint(tr("settings.example") + ": https://ghfast.top/");
+        sEditMirror.setHint(tr("settings.example") + ": https://gh-proxy.org/");
         sEditMirror.setHintTextColor(0xFF484F58);
         sEditMirror.setTextColor(C_TEXT_PRIMARY);
         sEditMirror.setBackground(box(C_BG_INPUT, C_BORDER, unit(act, 1), unit(act, 5)));
@@ -795,9 +802,16 @@ public final class VerSpanUiEntry implements Application.ActivityLifecycleCallba
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.leftMargin = unit(act, 8);
         inputRow.addView(saveBtn, slp);
+        VerSpanLanguagePage.addComboRow(act, mirrorCard, sNavigation, tr("settings.mirrorAddress"), null,
+                hosts, selected < 0 ? custom : selected, true, 6, idx -> {
+                    sMirrorPreset = idx == custom ? "" : hosts.get(idx);
+                    inputRow.setVisibility(idx == custom ? View.VISIBLE : View.GONE);
+                    saveSettings();
+                });
+        inputRow.setVisibility(selected < 0 ? View.VISIBLE : View.GONE);
         mirrorCard.addView(inputRow, irLp);
 
-        sTabContent.addView(mirrorCard, mlp);
+        sTabContent.addView(mirrorCard);
         sSettingsBound = true;
     }
 
@@ -852,6 +866,8 @@ public final class VerSpanUiEntry implements Application.ActivityLifecycleCallba
             obj.put("xbox_friend", sValXbox);
             obj.put("realms", sValRealms);
             obj.put("fallback_protocol", sValFallback);
+            obj.put("mirror_enabled", sMirrorEnabled);
+            obj.put("mirror_preset", sMirrorPreset);
             obj.put("mirror_prefix", sEditMirror != null ? sEditMirror.getText().toString().trim() : "");
             VerSpanNativeBridge.nativeCommand("set_settings", obj.toString());
         } catch (Throwable ignored) {}
