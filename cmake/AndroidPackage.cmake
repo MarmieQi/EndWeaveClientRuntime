@@ -59,7 +59,7 @@ endforeach()
 add_custom_target(android_package
     COMMAND "${CMAKE_COMMAND}" --install "${PROJECT_BINARY_DIR}" --prefix "${bundle}" --strip
     COMMAND "${CMAKE_COMMAND}" -E chdir "${bundle}" "${CMAKE_COMMAND}" -E tar cf
-            "${output}/${PROJECT_NAME}-android-arm64-v8a.mcmod" --format=zip --
+            "${output}/${PROJECT_NAME}-client-android-arm64.mcmod" --format=zip --
             manifest.json "$<TARGET_FILE_NAME:verspan>" runtime.zip native "plugins/${wheel}" ${notices}
     DEPENDS verspan embed _python "${runtime_zip}"
     VERBATIM

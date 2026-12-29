@@ -21,7 +21,7 @@ jobs:
             package: VerSpan-client-windows-x64.zip
           - platform: android-arm64
             runner: ubuntu-24.04
-            package: VerSpan-android-arm64-v8a.mcmod
+            package: VerSpan-client-android-arm64.mcmod
     steps:
       - uses: actions/checkout@v6
         with:

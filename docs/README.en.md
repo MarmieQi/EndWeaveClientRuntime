@@ -17,7 +17,7 @@ Close the game before installing VerSpan. Both packages include Python and EndWe
 | Platform | Installation | EndWeave source |
 | --- | --- | --- |
 | Windows x64 | Extract `VerSpan-client-windows-x64.zip` into your instance’s `mods/VerSpan/` folder. Check that `manifest.json` sits directly inside that folder. | [Official EndstoneMC release](https://github.com/EndstoneMC/endweave/releases) |
-| Android ARM64 | Import `VerSpan-android-arm64-v8a.mcmod` into LeviLauncher. | [Third-party build by MarmieQi](https://github.com/MarmieQi/endweave/releases) |
+| Android ARM64 | Import `VerSpan-client-android-arm64.mcmod` into LeviLauncher. | [Third-party build by MarmieQi](https://github.com/MarmieQi/endweave/releases) |
 
 - **Updating VerSpan** — Keep `data/config.toml` and `data/runtime_ui.json`. To keep your current version of EndWeave, also save its wheel file.
 - **Updating EndWeave** — Download or import the plugin from the main menu, then restart the game. For a manual update, close the game and leave only one compatible `endstone_endweave-*.whl` in `plugins/`. Leave the file compressed.

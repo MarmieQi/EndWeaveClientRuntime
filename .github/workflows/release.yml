@@ -64,4 +64,4 @@ jobs:
             --generate-notes \
             --title "$GITHUB_REF_NAME" \
             release-assets/VerSpan-client-windows-x64.zip \
-            release-assets/VerSpan-android-arm64-v8a.mcmod
+            release-assets/VerSpan-client-android-arm64.mcmod

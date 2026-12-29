@@ -19,7 +19,7 @@
 | 平台 | 安装方式 | EndWeave 来源 |
 | --- | --- | --- |
 | Windows x64 | 将 `VerSpan-client-windows-x64.zip` 解压到实例的 `mods/VerSpan/`，确保该目录下直接包含 `manifest.json` | [EndstoneMC 官方发布](https://github.com/EndstoneMC/endweave/releases) |
-| Android ARM64 | 用 LeviLauncher 导入 `VerSpan-android-arm64-v8a.mcmod` | [MarmieQi 第三方构建](https://github.com/MarmieQi/endweave/releases) |
+| Android ARM64 | 用 LeviLauncher 导入 `VerSpan-client-android-arm64.mcmod` | [MarmieQi 第三方构建](https://github.com/MarmieQi/endweave/releases) |
 
 - **更新宿主**时保留 `data/` 中的 `config.toml` 和 `runtime_ui.json`。如需沿用现有 EndWeave 版本，请保留对应的 wheel。
 - **更新 EndWeave** 时，在主菜单下载或导入插件包，重启游戏生效。手动安装时，退出游戏后在 `plugins/` 中只保留一个适用于当前平台的 `endstone_endweave-*.whl`。无需解压。
