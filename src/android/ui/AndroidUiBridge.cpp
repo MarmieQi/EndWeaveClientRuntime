@@ -4,16 +4,14 @@
 #include "android/ui/AndroidUiBridge.h"
 
 #include <android/log.h>
-#include <atomic>
 #include "bridge/MenuVisibility.h"
 #include "i18n/Translator.h"
-#include <cstring>
+#include <utility>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #define VERSPAN_UI_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "VerSpan", __VA_ARGS__)
-#define VERSPAN_UI_LOGW(...) __android_log_print(ANDROID_LOG_WARN, "VerSpan", __VA_ARGS__)
 #define VERSPAN_UI_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "VerSpan", __VA_ARGS__)
 
 extern "C" {
@@ -28,13 +26,10 @@ std::mutex gMutex;
 JavaVM* gVm = nullptr;
 BridgeCallbacks gCallbacks;
 std::string gCacheDir;
-jobject gLoader = nullptr;
 jclass gEntryClass = nullptr;
 jclass gBridgeClass = nullptr;
-jmethodID gInstallMethod = nullptr;
 jmethodID gUninstallMethod = nullptr;
 jmethodID gSetMainMenuMethod = nullptr;
-std::atomic<bool> gInstalled{false};
 bool gMainMenu = false;
 
 bool extractBoolField(const std::string& json, const char* key, bool fallback) {
@@ -67,8 +62,8 @@ int extractIntField(const std::string& json, const char* key, int fallback) {
     return value;
 }
 
-void syncTogglesFromJson(const std::string& json) {
-    if (!gCallbacks.onTogglesChanged) return;
+void syncTogglesFromJson(const std::string& json, const BridgeCallbacks& callbacks) {
+    if (!callbacks.onTogglesChanged) return;
     auto sPos = json.find("\"settings\"");
     if (sPos == std::string::npos) return;
     std::string sub = json.substr(sPos);
@@ -76,7 +71,7 @@ void syncTogglesFromJson(const std::string& json) {
     bool xbox = extractBoolField(sub, "xbox_friend", true);
     bool realms = extractBoolField(sub, "realms", true);
     int fallback = extractIntField(sub, "fallback_protocol", 0);
-    gCallbacks.onTogglesChanged(ext, xbox, realms, fallback);
+    callbacks.onTogglesChanged(ext, xbox, realms, fallback);
 }
 
 JNIEnv* getEnv(bool& didAttach) {
@@ -95,7 +90,7 @@ JNIEnv* getEnv(bool& didAttach) {
 }
 
 void pushMainMenuToJava(bool mainMenu) {
-    if (!gInstalled.load(std::memory_order_acquire) || !gEntryClass || !gSetMainMenuMethod) return;
+    if (!gEntryClass) return;
     bool attached = false;
     JNIEnv* env = getEnv(attached);
     if (!env) return;
@@ -104,19 +99,16 @@ void pushMainMenuToJava(bool mainMenu) {
     if (attached && gVm) gVm->DetachCurrentThread();
 }
 
-jstring JNICALL jniQuery(JNIEnv* env, jclass) {
-    decltype(&verspan_ui_query) queryFn = nullptr;
-    {
-        std::lock_guard lock(gMutex);
-        queryFn = gCallbacks.query;
-    }
-    if (!queryFn) return env->NewStringUTF("{}");
+// Keep Python callbacks inside the lock so uninstall drains them before finalization.
+jstring JNICALL jniQuery(JNIEnv* env, jclass caller) {
+    std::lock_guard lock(gMutex);
+    if (!env->IsSameObject(caller, gBridgeClass)) return env->NewStringUTF("{}");
     std::vector<char> buf(65536, '\0');
-    if (!queryFn(buf.data(), buf.size())) return env->NewStringUTF("{}");
+    if (!gCallbacks.query(buf.data(), buf.size())) return env->NewStringUTF("{}");
     return env->NewStringUTF(buf.data());
 }
 
-jboolean JNICALL jniCommand(JNIEnv* env, jclass, jstring jCmd, jstring jArg) {
+jboolean JNICALL jniCommand(JNIEnv* env, jclass caller, jstring jCmd, jstring jArg) {
     if (!jCmd) return JNI_FALSE;
     const char* cmdChars = env->GetStringUTFChars(jCmd, nullptr);
     const char* argChars = jArg ? env->GetStringUTFChars(jArg, nullptr) : nullptr;
@@ -125,19 +117,10 @@ jboolean JNICALL jniCommand(JNIEnv* env, jclass, jstring jCmd, jstring jArg) {
     if (cmdChars) env->ReleaseStringUTFChars(jCmd, cmdChars);
     if (argChars) env->ReleaseStringUTFChars(jArg, argChars);
 
-    decltype(&verspan_ui_command) cmdFn = nullptr;
-    decltype(&verspan_ui_query) queryFn = nullptr;
-    {
-        std::lock_guard lock(gMutex);
-        cmdFn = gCallbacks.command;
-        queryFn = gCallbacks.query;
-    }
-    if (!cmdFn) return JNI_FALSE;
-    bool ok = cmdFn(cmd.c_str(), arg.c_str());
-    if (ok && cmd == "set_settings" && queryFn) {
-        std::vector<char> buf(65536, '\0');
-        if (queryFn(buf.data(), buf.size())) syncTogglesFromJson(buf.data());
-    }
+    std::lock_guard lock(gMutex);
+    if (!env->IsSameObject(caller, gBridgeClass)) return JNI_FALSE;
+    bool ok = gCallbacks.command(cmd.c_str(), arg.c_str());
+    if (ok && cmd == "set_settings") syncSettings(gCallbacks);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -166,23 +149,13 @@ jstring JNICALL jniGetCacheDir(JNIEnv* env, jclass) {
 
 }  // namespace
 
+void syncSettings(const BridgeCallbacks& callbacks) {
+    std::vector<char> buf(65536, '\0');
+    if (callbacks.query(buf.data(), buf.size())) syncTogglesFromJson(buf.data(), callbacks);
+}
+
 bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks) {
-    std::lock_guard lock(gMutex);
-    if (gInstalled.load(std::memory_order_acquire)) return true;
-    if (!vm || verspan_ui_dex_len == 0) {
-        VERSPAN_UI_LOGW("Android UI skipped: vm=%p dex_len=%u", vm, verspan_ui_dex_len);
-        return false;
-    }
     gVm = vm;
-    gCacheDir = cacheDir;
-    gCallbacks = std::move(callbacks);
-
-    // Sync initial settings from Python into native network hooks.
-    if (gCallbacks.query) {
-        std::vector<char> buf(65536, '\0');
-        if (gCallbacks.query(buf.data(), buf.size())) syncTogglesFromJson(buf.data());
-    }
-
     bool attached = false;
     JNIEnv* env = getEnv(attached);
     if (!env) return false;
@@ -216,7 +189,6 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
         env->GetMethodID(dexLoaderCls, "<init>", "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V");
     jobject loader = env->NewObject(dexLoaderCls, dexCtor, byteBuffer, parentLoader);
     if (env->ExceptionCheck() || !loader) return fail();
-    gLoader = env->NewGlobalRef(loader);
 
     jmethodID loadClassMid =
         env->GetMethodID(classLoaderCls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
@@ -228,14 +200,12 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
             env->ExceptionClear();
             return nullptr;
         }
-        jclass globalCls = static_cast<jclass>(env->NewGlobalRef(clsObj));
-        env->DeleteLocalRef(clsObj);
-        return globalCls;
+        return static_cast<jclass>(clsObj);
     };
 
-    gBridgeClass = loadCls("verspan.ui.VerSpanNativeBridge");
-    gEntryClass = loadCls("verspan.ui.VerSpanUiEntry");
-    if (!gBridgeClass || !gEntryClass) {
+    auto bridge = loadCls("verspan.ui.VerSpanNativeBridge");
+    auto entry = loadCls("verspan.ui.VerSpanUiEntry");
+    if (!bridge || !entry) {
         VERSPAN_UI_LOGE("Android UI: failed to load embedded DEX classes");
         return fail();
     }
@@ -245,46 +215,56 @@ bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks)
         {"nativeQuery", "()Ljava/lang/String;", reinterpret_cast<void*>(&jniQuery)},
         {"nativeCommand", "(Ljava/lang/String;Ljava/lang/String;)Z", reinterpret_cast<void*>(&jniCommand)},
         {"nativeGetCacheDir", "()Ljava/lang/String;", reinterpret_cast<void*>(&jniGetCacheDir)},
-
     };
-    if (env->RegisterNatives(gBridgeClass, kMethods, sizeof(kMethods) / sizeof(kMethods[0])) != JNI_OK) {
+    if (env->RegisterNatives(bridge, kMethods, sizeof(kMethods) / sizeof(kMethods[0])) != JNI_OK) {
         VERSPAN_UI_LOGE("Android UI: RegisterNatives failed");
         return fail();
     }
 
-    gInstallMethod = env->GetStaticMethodID(gEntryClass, "install", "()Z");
-    gUninstallMethod = env->GetStaticMethodID(gEntryClass, "uninstall", "()V");
-    gSetMainMenuMethod = env->GetStaticMethodID(gEntryClass, "setMainMenu", "(Z)V");
-    if (!gInstallMethod || !gUninstallMethod || !gSetMainMenuMethod) {
+    auto installMethod = env->GetStaticMethodID(entry, "install", "()Z");
+    auto uninstallMethod = env->GetStaticMethodID(entry, "uninstall", "()V");
+    auto setMenuMethod = env->GetStaticMethodID(entry, "setMainMenu", "(Z)V");
+    if (!installMethod || !uninstallMethod || !setMenuMethod) {
         VERSPAN_UI_LOGE("Android UI: missing VerSpanUiEntry static methods");
         return fail();
     }
 
-    jboolean ok = env->CallStaticBooleanMethod(gEntryClass, gInstallMethod);
-    if (env->ExceptionCheck()) return fail();
-    gInstalled.store(ok == JNI_TRUE, std::memory_order_release);
+    // Java install posts to the main looper. Publish the bridge and replay the latest
+    // screen under one lock, before queued Java callbacks can use the runtime.
+    std::lock_guard lock(gMutex);
+    auto entryRef = static_cast<jclass>(env->NewGlobalRef(entry));
+    auto bridgeRef = entryRef ? static_cast<jclass>(env->NewGlobalRef(bridge)) : nullptr;
+    if (!bridgeRef || !env->CallStaticBooleanMethod(entry, installMethod) || env->ExceptionCheck()) {
+        if (entryRef) env->DeleteGlobalRef(entryRef);
+        if (bridgeRef) env->DeleteGlobalRef(bridgeRef);
+        return fail();
+    }
+    gEntryClass = entryRef;
+    gBridgeClass = bridgeRef;
+    gUninstallMethod = uninstallMethod;
+    gSetMainMenuMethod = setMenuMethod;
+    gCacheDir = cacheDir;
+    gCallbacks = std::move(callbacks);
     if (gMainMenu) pushMainMenuToJava(true);
-    VERSPAN_UI_LOGI("Android UI shell installed (%u bytes dex, ok=%d)", verspan_ui_dex_len, ok ? 1 : 0);
+    VERSPAN_UI_LOGI("Android UI shell installed (%u bytes dex)", verspan_ui_dex_len);
     if (attached) vm->DetachCurrentThread();
-    return ok == JNI_TRUE;
+    return true;
 }
 
 void uninstall() {
     std::lock_guard lock(gMutex);
-    if (!gInstalled.exchange(false, std::memory_order_acq_rel)) return;
-    bool attached = false;
-    JNIEnv* env = getEnv(attached);
-    if (env) {
-        if (gEntryClass && gUninstallMethod) {
-            env->CallStaticVoidMethod(gEntryClass, gUninstallMethod);
-            if (env->ExceptionCheck()) env->ExceptionClear();
-        }
-        if (gEntryClass) { env->DeleteGlobalRef(gEntryClass); gEntryClass = nullptr; }
-        if (gBridgeClass) { env->DeleteGlobalRef(gBridgeClass); gBridgeClass = nullptr; }
-        if (gLoader) { env->DeleteGlobalRef(gLoader); gLoader = nullptr; }
-        if (attached && gVm) gVm->DetachCurrentThread();
-    }
     gMainMenu = false;
+    if (!gEntryClass) return;
+    bool attached = false;
+    if (JNIEnv* env = getEnv(attached)) {
+        env->CallStaticVoidMethod(gEntryClass, gUninstallMethod);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        env->DeleteGlobalRef(gEntryClass);
+        env->DeleteGlobalRef(gBridgeClass);
+        if (attached) gVm->DetachCurrentThread();
+    }
+    gEntryClass = nullptr;
+    gBridgeClass = nullptr;
     gCallbacks = {};
 }
 

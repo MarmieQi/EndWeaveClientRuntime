@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace verspan {
-Client loadedClient() {
+std::vector<Segment> loadedSegments() {
     std::vector<Segment> segments;
     dl_iterate_phdr([](dl_phdr_info* module, size_t, void* ctx) {
         std::string_view path(module->dlpi_name);
@@ -19,11 +19,11 @@ Client loadedClient() {
             if (ph.p_type != PT_LOAD || !(ph.p_flags & PF_R) || ph.p_filesz == 0) continue;
             auto start = module->dlpi_addr + ph.p_vaddr;
             out.push_back({start, {reinterpret_cast<const char*>(start), ph.p_filesz},
-                           (ph.p_flags & PF_X) != 0, (ph.p_flags & PF_W) != 0});
+                           (ph.p_flags & PF_X) != 0});
         }
         return 1;
     }, &segments);
     if (segments.empty()) throw std::runtime_error("libminecraftpe.so not loaded");
-    return resolve(segments);
+    return segments;
 }
 }

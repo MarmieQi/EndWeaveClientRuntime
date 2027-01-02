@@ -13,19 +13,21 @@ struct Segment {
     std::uintptr_t address;
     std::string_view bytes;
     bool executable;
-    bool writable{};
 };
 struct GameLanguage {
     std::uintptr_t singleton{}, current{}, copy{};
     std::size_t slot{};
 };
-struct Client {
+struct MenuInterfaces {
     GameLanguage language;
+    std::uintptr_t screenChanged{};
+};
+struct Client {
     std::string version;
     int protocol{};
     int requestNetworkSettings{};
     std::uintptr_t playerIdentity{}, clientUuid{};
-    std::uintptr_t tickWorld{}, joinWorld{}, screenChanged{};
+    std::uintptr_t tickWorld{}, joinWorld{};
     std::size_t externalServer{}, remoteServer{};
     std::uintptr_t sendPacket{}, receivePacket{}, destroyPeer{};
     std::uintptr_t clientJoinFlowStep1{};
@@ -35,5 +37,6 @@ struct Client {
     std::vector<std::string> ledger;
 };
 Client resolve(std::span<const Segment> segments);
-Client loadedClient();
+MenuInterfaces resolveMenu(std::span<const Segment> segments);
+std::vector<Segment> loadedSegments();
 }

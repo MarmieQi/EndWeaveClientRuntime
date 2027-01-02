@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "src/resolve/Client.h"
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <vector>
@@ -21,23 +22,32 @@ int main(int argc, char** argv) {
         segments.push_back({address,bytes,true});
     }
     try {
+        const auto begin = std::chrono::steady_clock::now();
+        auto menu = verspan::resolveMenu(segments);
+        std::cerr << "Menu resolve (ms)=" << std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - begin).count() << "\n";
         auto c = verspan::resolve(segments);
         // A rebased image must change only the function address.
         constexpr std::uintptr_t slide = 0x7300000000;
         for (auto& segment : segments) segment.address += slide;
+        auto movedMenu = verspan::resolveMenu(segments);
         auto moved = verspan::resolve(segments);
         if (c.requestNetworkSettings != moved.requestNetworkSettings ||
             moved.playerIdentity != c.playerIdentity + slide || moved.clientUuid != c.clientUuid + slide) return 11;
         std::cerr << "RequestNetworkSettings=" << c.requestNetworkSettings << " identity=" << std::hex
                   << c.playerIdentity << "/" << c.clientUuid << "\n";
-        if (!c.language.current || !c.language.singleton || !c.language.copy ||
-            moved.language.current != c.language.current + slide ||
-            moved.language.singleton != c.language.singleton + slide ||
-            moved.language.copy != c.language.copy + slide || moved.language.slot != c.language.slot) return 10;
-        std::cerr << "Language=" << std::hex << c.language.singleton << "/" << c.language.current << "/" << c.language.copy << "\n";
-        std::cerr << "ScreenChanged=" << std::hex << c.screenChanged << "\n";
-        if (c.screenChanged && moved.screenChanged != c.screenChanged + slide) return 9;
-        if (c.sendPacket && c.receivePacket && c.destroyPeer) {
+        if (!menu.language.current || !menu.language.singleton || !menu.language.copy ||
+            movedMenu.language.current != menu.language.current + slide ||
+            movedMenu.language.singleton != menu.language.singleton + slide ||
+            movedMenu.language.copy != menu.language.copy + slide || movedMenu.language.slot != menu.language.slot) return 10;
+        std::cerr << "Language=" << std::hex << menu.language.singleton << "/" << menu.language.current << "/" << menu.language.copy << "\n";
+        std::cerr << "ScreenChanged=" << std::hex << menu.screenChanged << "\n";
+        if (!menu.screenChanged || movedMenu.screenChanged != menu.screenChanged + slide) return 9;
+        const bool hasPeer = c.sendPacket && c.receivePacket && c.destroyPeer;
+        // The offline file lacks runtime relocations. Supported 26.6x builds also
+        // have text signatures for all three required methods.
+        if (c.version.starts_with("1.26.6") && !hasPeer) return 12;
+        if (hasPeer) {
             if (!c.joinWorld || !c.externalServer || !c.remoteServer ||
                 moved.joinWorld != c.joinWorld + slide ||
                 moved.externalServer != c.externalServer || moved.remoteServer != c.remoteServer) return 6;
@@ -45,7 +55,7 @@ int main(int argc, char** argv) {
         }
         if (moved.version != c.version || moved.protocol != c.protocol ||
             moved.tickWorld != c.tickWorld + slide) return 3;
-        if (c.sendPacket && c.receivePacket && c.destroyPeer) {
+        if (hasPeer) {
             if (moved.sendPacket != c.sendPacket + slide || moved.receivePacket != c.receivePacket + slide ||
                 moved.destroyPeer != c.destroyPeer + slide) return 4;
             std::cerr << std::hex << c.destroyPeer << " " << c.sendPacket << " " << c.receivePacket << "\n";

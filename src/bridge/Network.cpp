@@ -5,7 +5,6 @@
 #include "Hook.h"
 #include "PacketSession.h"
 #include "ServerProbe.h"
-#include "specs/Client.h"
 #include <atomic>
 #include <mutex>
 #include <cstring>
@@ -271,15 +270,22 @@ bool attachNetwork(const Client& client, decltype(&verspan_packet) callback,
     gameInfoProtocolOffset = client.gameInfoProtocolOffset;
     realmsUrlOffset = client.realmsUrlOffset;
     localProtocol = client.protocol;
-    canTranslate = canTranslateFn;
+    // Hooks may run immediately after installation, even during background startup.
+    {
+        std::lock_guard lock(gate);
+        playerIdentity = reinterpret_cast<decltype(playerIdentity)>(client.playerIdentity);
+        clientUuid = reinterpret_cast<decltype(clientUuid)>(client.clientUuid);
+        session.bind(callback, client.requestNetworkSettings);
+        canTranslate = canTranslateFn;
+    }
     maxRealmsProtocol = 0;
     maxRealmsVersion.clear();
     maxRealmsProtocolStr.clear();
 
-    if (!joiner.install(client.joinWorld, reinterpret_cast<void*>(&joinWorld)) ||
-        !destructor.install(client.destroyPeer, reinterpret_cast<void*>(&destroy)) ||
+    if (!destructor.install(client.destroyPeer, reinterpret_cast<void*>(&destroy)) ||
         !receiver.install(client.receivePacket, reinterpret_cast<void*>(&receive)) ||
-        !sender.install(client.sendPacket, reinterpret_cast<void*>(&send))) {
+        !sender.install(client.sendPacket, reinterpret_cast<void*>(&send)) ||
+        !joiner.install(client.joinWorld, reinterpret_cast<void*>(&joinWorld))) {
         detachNetwork();
         return false;
     }
@@ -299,8 +305,8 @@ bool attachNetwork(const Client& client, decltype(&verspan_packet) callback,
             maxRealmsProtocol = highest;
             maxRealmsVersion = verBuf;
             maxRealmsProtocolStr = std::to_string(highest);
-            if (realmsSendHook.install(client.realmsSend, reinterpret_cast<void*>(&realmsSend)) &&
-                requestHeaderHook.install(client.requestBuilderHeader, reinterpret_cast<void*>(&requestHeader))) {
+            if (requestHeaderHook.install(client.requestBuilderHeader, reinterpret_cast<void*>(&requestHeader)) &&
+                realmsSendHook.install(client.realmsSend, reinterpret_cast<void*>(&realmsSend))) {
                 attached += ", Realms->" + maxRealmsVersion + "(" + maxRealmsProtocolStr + ")";
             } else {
                 realmsSendHook.detach();
@@ -311,11 +317,6 @@ bool attachNetwork(const Client& client, decltype(&verspan_packet) callback,
         }
     }
     __android_log_print(ANDROID_LOG_INFO, "VerSpan", "Android hooks attached (%s)", attached.c_str());
-
-    std::lock_guard lock(gate);
-    playerIdentity = reinterpret_cast<decltype(playerIdentity)>(client.playerIdentity);
-    clientUuid = reinterpret_cast<decltype(clientUuid)>(client.clientUuid);
-    session.bind(callback, client.requestNetworkSettings);
     return true;
 }
 
@@ -323,14 +324,15 @@ bool detachNetwork() {
     probe.cancel();
     {
         std::lock_guard lock(gate);
+        canTranslate = nullptr;
         session.reset();
     }
-    bool ok = requestHeaderHook.detach();
-    ok = realmsSendHook.detach() && ok;
+    bool ok = realmsSendHook.detach();
+    ok = requestHeaderHook.detach() && ok;
     ok = joinFlowHook.detach() && ok;
+    ok = joiner.detach() && ok;
     ok = sender.detach() && ok;
     ok = receiver.detach() && ok;
-    ok = destructor.detach() && ok;
-    return joiner.detach() && ok;
+    return destructor.detach() && ok;
 }
 }
