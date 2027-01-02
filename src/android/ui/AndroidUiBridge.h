@@ -23,6 +23,7 @@ struct BridgeCallbacks {
     ToggleSyncCallback onTogglesChanged;
 };
 
+void syncSettings(const BridgeCallbacks& callbacks);
 bool install(JavaVM* vm, const std::string& cacheDir, BridgeCallbacks callbacks);
 void uninstall();
 void screenChanged(std::string_view screen);

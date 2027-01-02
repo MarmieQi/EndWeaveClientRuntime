@@ -98,6 +98,8 @@ clang++ -std=c++23 -Isrc -Ibuild/windows/i18n tests/i18n.cpp src/i18n/Translator
 
 Android 可用 `python -B tests/resolve.py <libminecraftpe.so 路径>` 离线检查 ARM64 解析和地址重定位。该测试不验证游戏内挂接。
 
+Android 启用时同步解析菜单和语言接口并安装屏幕监听，避免遗漏首次主菜单事件。其余解析、原生库准备、Python 初始化和网络挂接在后台执行。启用返回成功只表示启动任务已提交。冷启动和再次启动时分别检查 VerSpan 日志中的 `Enable (ms)` 和 `Startup (ms)`，确认出现 `Network peer attached` 和 `Android UI shell installed`，并验证首次进入主菜单时悬浮按钮可用。
+
 真机验收需要已连接的 ADB 设备、root 读取进程映射的权限，以及已安装 wheel 并启动的游戏。在主菜单执行 `pwsh -File ./verify.ps1 -Device <设备序列号>`，脚本将模块映射和日志写入 `evidence/game.log`。实际 Tick 和联机转换需要另行进入世界或服务器验证。正常退出时可检查同一进程的 `DISABLED` 和 `Interpreter finalized clean=1`，强制停止可能跳过停用回调。
 
 ## 致谢

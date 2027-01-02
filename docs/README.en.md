@@ -98,6 +98,8 @@ clang++ -std=c++23 -Isrc -Ibuild/windows/i18n tests/i18n.cpp src/i18n/Translator
 
 For Android, run `python -B tests/resolve.py <path-to-libminecraftpe.so>` to check ARM64 resolution and address relocation offline. In-game hooks require a separate device test.
 
+Android resolves the menu and language interfaces and installs the screen observer before returning from enable. The worker resolves the remaining interfaces, prepares the native libraries, starts Python and attaches the network hooks. A successful enable means the worker was launched. On both cold and repeat launches, check the VerSpan log for `Enable (ms)`, `Startup (ms)`, `Network peer attached` and `Android UI shell installed`. Verify the floating button works on the first visit to the main menu.
+
 Connect a device over ADB with root access to read process maps. Install the wheel and launch the game. At the main menu, run `pwsh -File ./verify.ps1 -Device <device-serial>` to save module mappings and logs to `evidence/game.log`. Enter a world or join a server to verify ticks and translation. After a normal exit, look for `DISABLED` and `Interpreter finalized clean=1` from the same process. A forced stop may skip the shutdown callback.
 
 ## Acknowledgments

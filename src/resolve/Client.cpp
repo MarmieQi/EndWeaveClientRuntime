@@ -17,9 +17,9 @@ using arm64::Word;
 
 bool digit(char c) { return c >= '0' && c <= '9'; }
 
-const Segment* findSegment(std::span<const Segment> segments, std::uintptr_t addr, bool executableOnly) {
+const Segment* findExecutableSegment(std::span<const Segment> segments, std::uintptr_t addr) {
     for (const auto& s : segments) {
-        if (executableOnly && !s.executable) continue;
+        if (!s.executable) continue;
         if (addr >= s.address && addr < s.address + s.bytes.size()) return &s;
     }
     return nullptr;
@@ -293,9 +293,9 @@ bool resolvePeerFromVtable(std::span<const Segment> segments, std::uintptr_t des
             slot1 = arm64::stripTaggedAddress(slot1);
             slot2 = arm64::stripTaggedAddress(slot2);
             slot9 = arm64::stripTaggedAddress(slot9);
-            const auto* s1 = findSegment(segments, slot1, true);
-            const auto* s2 = findSegment(segments, slot2, true);
-            const auto* s9 = findSegment(segments, slot9, true);
+            const auto* s1 = findExecutableSegment(segments, slot1);
+            const auto* s2 = findExecutableSegment(segments, slot2);
+            const auto* s9 = findExecutableSegment(segments, slot9);
             if (!s1 || !s2 || !s9) continue;
             if (!validateReceivePacketShape(*s9, slot9)) continue;
             if (!validateSendPacketShape(*s2, slot2)) continue;
@@ -314,23 +314,24 @@ bool resolvePeerFromVtable(std::span<const Segment> segments, std::uintptr_t des
 
 }  // namespace
 
-Client resolve(std::span<const Segment> segments) {
-    Client result;
-    bool ambiguousJoinBuilder = false;
-    int joinFlowProtoMinus1 = 0;
-    std::uintptr_t fallbackSend = 0, fallbackRecv = 0;
-
+// Only the screen observer and its locale reader must be ready before gameplay.
+MenuInterfaces resolveMenu(std::span<const Segment> segments) {
+    MenuInterfaces result;
     for (const auto& segment : segments) {
-        readVersion(segment.bytes, result);
         if (!segment.executable) continue;
         const auto data = segment.bytes;
-        for (std::size_t i = 0; i + sizeof(Word) <= data.size(); i += sizeof(Word)) {
-            const Word w = arm64::readWord(data, i);
-
-            if (i >= 4 * sizeof(Word)) {
-                if (w == spec::identityCalls[4].bits) readIdentityCalls(segment, i - 4 * sizeof(Word), result);
-                if (w == spec::packetAccessors[4].bits) readHandshakeId(segment, i - 4 * sizeof(Word), result);
+        // Filter four instructions at once. Every candidate needs at least four words.
+        using Words = Word __attribute__((vector_size(16)));
+        for (std::size_t i = 0; i + sizeof(Words) <= data.size(); i += sizeof(Word)) {
+            Words words;
+            std::memcpy(&words, data.data() + i, sizeof words);
+            auto matches = (words == spec::currentLanguage[0].bits) |
+                           (words == spec::localeRead[0].bits) | (words == spec::screenBody.front());
+            if (!__builtin_reduce_or(matches)) {
+                i += sizeof words - sizeof(Word);
+                continue;
             }
+            const Word w = words[0];
             auto& lang = result.language;
             if (w == spec::currentLanguage[0].bits && matchOpsAt(data, i, spec::currentLanguage))
                 lang.current = segment.address + i;
@@ -356,6 +357,28 @@ Client resolve(std::span<const Segment> segments) {
                     result.screenChanged = segment.address + i - prefix * sizeof(Word);
                     break;
                 }
+            }
+        }
+    }
+    return result;
+}
+
+Client resolve(std::span<const Segment> segments) {
+    Client result;
+    bool ambiguousJoinBuilder = false;
+    int joinFlowProtoMinus1 = 0;
+    std::uintptr_t fallbackSend = 0, fallbackRecv = 0;
+
+    for (const auto& segment : segments) {
+        readVersion(segment.bytes, result);
+        if (!segment.executable) continue;
+        const auto data = segment.bytes;
+        for (std::size_t i = 0; i + sizeof(Word) <= data.size(); i += sizeof(Word)) {
+            const Word w = arm64::readWord(data, i);
+
+            if (i >= 4 * sizeof(Word)) {
+                if (w == spec::identityCalls[4].bits) readIdentityCalls(segment, i - 4 * sizeof(Word), result);
+                if (w == spec::packetAccessors[4].bits) readHandshakeId(segment, i - 4 * sizeof(Word), result);
             }
             if ((w & spec::joinWorld[0].mask) == spec::joinWorld[0].bits &&
                 matchOpsAt(data, i, spec::joinWorld)) {
@@ -460,7 +483,6 @@ Client resolve(std::span<const Segment> segments) {
         result.ledger.emplace_back(buf);
     }
     result.ledger.push_back(formatHex("NetherNet::RequestBuilder::url", result.requestBuilderUrl, "join+builder"));
-    result.ledger.push_back(formatHex("ScreenChanged", result.screenChanged, "event+body"));
     return result;
 }
 
