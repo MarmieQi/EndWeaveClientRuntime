@@ -19,7 +19,7 @@ $build = "build/android/$Configuration"
 Push-Location $PSScriptRoot
 try {
     cmake -S . -B $build -G Ninja --toolchain $toolchain.Path `
-        "-DEW_ANDROID_SDK:PATH=$Sdk" "-DEW_BUILD_TOOLS=$BuildTools" `
+        "-DVERSPAN_ANDROID_SDK:PATH=$Sdk" "-DVERSPAN_BUILD_TOOLS=$BuildTools" `
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static `
         "-DCMAKE_BUILD_TYPE=$Configuration"
     cmake --build $build --target android_package --parallel 4

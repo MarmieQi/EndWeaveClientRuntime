@@ -19,7 +19,7 @@ add_requires("levibuildscript")
 add_requires("python " .. python_version .. ".x")
 add_requires("imgui v1.92.9+b-docking", {configs = {dx11 = true, dx12 = true, win32 = true}})
 
-set_project("EndWeaveClientRuntime")
+set_project("VerSpan")
 set_toolchains("clang-cl")
 set_languages("c++23")
 set_symbols("debug")
@@ -40,8 +40,8 @@ option("wheel")
     set_description("Local EndWeave Windows wheel instead of GitHub Releases")
 option_end()
 
-target("EndWeaveClientRuntime")
-    add_rules("@levibuildscript/modpacker", {modVersion = "26.60.0", modPlatform = "client"})
+target("VerSpan")
+    add_rules("@levibuildscript/modpacker", {modVersion = "26.70.0", modPlatform = "client"})
     add_rules("@levibuildscript/linkrule")
     set_kind("shared")
     add_defines("LL_PLAT_C", "NOMINMAX", "UNICODE", "_HAS_CXX23=1")
@@ -62,7 +62,7 @@ target("EndWeaveClientRuntime")
     )
     add_includedirs(".", "src", "build/windows/i18n")
     before_build(function ()
-        os.vrunv("python", {"src/i18n/generate.py", "build/windows/i18n/EwCatalog.inc"})
+        os.vrunv("python", {"src/i18n/generate.py", "build/windows/i18n/VerSpanCatalog.inc"})
     end)
     add_files("src/i18n/Translator.cpp")
     add_files(
@@ -70,7 +70,7 @@ target("EndWeaveClientRuntime")
         "src/windows/entry.cpp",
         "src/windows/net/ProbeTransport.cpp",
         "src/windows/ui/OverlayRenderer.cpp",
-        "src/windows/ui/EndWeaveOverlay.cpp",
+        "src/windows/ui/VerSpanOverlay.cpp",
         "src/bridge/PacketSession.cpp",
         "src/bridge/ProbeProtocol.cpp",
         "src/bridge/ServerProbe.cpp"
@@ -78,7 +78,7 @@ target("EndWeaveClientRuntime")
     add_packages("levilamina", "imgui")
     add_syslinks("d3d11", "d3d12", "dxgi", "comdlg32", "shell32", "user32", "winhttp")
 
-target("ew_embed")
+target("verspan_embed")
     set_kind("shared")
     add_defines("NOMINMAX")
     add_includedirs("src")
@@ -95,7 +95,7 @@ target("_python")
 
 target("bundle")
     set_kind("phony")
-    add_deps("EndWeaveClientRuntime", "ew_embed", "_python")
+    add_deps("VerSpan", "verspan_embed", "_python")
     on_build(function (target)
         if not import("core.base.option").get("dry-run") then
             import("xmake.windows", {rootdir = os.projectdir()})(target)

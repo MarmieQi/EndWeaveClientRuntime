@@ -10,13 +10,13 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <Windows.h>
-typedef void (*EwLogWriteFn)(int, const char*);
-static EwLogWriteFn resolve_embed_logger(void) {
-    static EwLogWriteFn cached = NULL;
+typedef void (*VerSpanLogWriteFn)(int, const char*);
+static VerSpanLogWriteFn resolve_embed_logger(void) {
+    static VerSpanLogWriteFn cached = NULL;
     if (!cached) {
-        HMODULE mod = GetModuleHandleA("ew_embed.dll");
+        HMODULE mod = GetModuleHandleA("verspan_embed.dll");
         if (mod) {
-            cached = (EwLogWriteFn)GetProcAddress(mod, "ew_log_write");
+            cached = (VerSpanLogWriteFn)GetProcAddress(mod, "verspan_log_write");
         }
     }
     return cached;
@@ -28,13 +28,13 @@ static PyObject* write_log(PyObject* self, PyObject* args) {
     const char* text;
     if (!PyArg_ParseTuple(args, "is", &level, &text)) return NULL;
 #if defined(__ANDROID__)
-    __android_log_write(level, "EWClient", text);
+    __android_log_write(level, "VerSpan", text);
 #elif defined(_WIN32)
-    EwLogWriteFn logger = resolve_embed_logger();
+    VerSpanLogWriteFn logger = resolve_embed_logger();
     if (logger) {
         logger(level, text);
     } else {
-        OutputDebugStringA("[EWClient] ");
+        OutputDebugStringA("[VerSpan] ");
         OutputDebugStringA(text);
         OutputDebugStringA("\n");
     }

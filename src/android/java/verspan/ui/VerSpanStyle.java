@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
 import android.app.Activity;
 import android.graphics.Typeface;
@@ -11,8 +11,8 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.widget.TextView;
 
-final class EwStyle {
-    private EwStyle() {}
+final class VerSpanStyle {
+    private VerSpanStyle() {}
 
     static final int C_NAV_SELECTED = 0xFF333336;
     static final int C_BUTTON = 0xFF292929;

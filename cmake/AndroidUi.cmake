@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 find_package(Java REQUIRED COMPONENTS Development)
-set(android_jar "${EW_ANDROID_SDK}/platforms/android-${ANDROID_PLATFORM_LEVEL}/android.jar")
-set(d8_jar "${EW_ANDROID_SDK}/build-tools/${EW_BUILD_TOOLS}/lib/d8.jar")
+set(android_jar "${VERSPAN_ANDROID_SDK}/platforms/android-${ANDROID_PLATFORM_LEVEL}/android.jar")
+set(d8_jar "${VERSPAN_ANDROID_SDK}/build-tools/${VERSPAN_BUILD_TOOLS}/lib/d8.jar")
 foreach(jar IN ITEMS "${android_jar}" "${d8_jar}")
     if(NOT EXISTS "${jar}")
         message(FATAL_ERROR "Missing Android SDK component: ${jar}")
@@ -30,4 +30,4 @@ add_custom_command(OUTPUT "${dex_source}"
     COMMENT "Building Android UI DEX"
     VERBATIM
 )
-target_sources(ewclient PRIVATE "${dex_source}")
+target_sources(verspan PRIVATE "${dex_source}")

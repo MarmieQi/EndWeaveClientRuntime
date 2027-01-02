@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ew {
+namespace verspan {
 struct Segment {
     std::uintptr_t address;
     std::string_view bytes;

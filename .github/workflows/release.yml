@@ -63,5 +63,5 @@ jobs:
             --draft \
             --generate-notes \
             --title "$GITHUB_REF_NAME" \
-            release-assets/EndWeaveClientRuntime-windows-x64.zip \
-            release-assets/EndWeaveClientRuntime-android-arm64.mcmod
+            release-assets/VerSpan-client-windows-x64.zip \
+            release-assets/VerSpan-client-android-arm64.mcmod

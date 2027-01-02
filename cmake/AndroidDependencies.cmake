@@ -8,10 +8,10 @@ function(fetch destination url sha)
     file(DOWNLOAD "${url}" "${destination}" EXPECTED_HASH "SHA256=${sha}" TLS_VERIFY ON)
 endfunction()
 
-string(JSON ew_version GET "${pins}" endweave)
+string(JSON endweave_version GET "${pins}" endweave)
 string(JSON wheel GET "${pins}" android_wheel)
 string(JSON sha GET "${pins}" android_wheel_sha256)
-fetch("${downloads}/${wheel}" "https://github.com/MarmieQi/endweave/releases/download/android-v${ew_version}/${wheel}" "${sha}")
+fetch("${downloads}/${wheel}" "https://github.com/MarmieQi/endweave/releases/download/android-v${endweave_version}/${wheel}" "${sha}")
 
 set(preloader "https://raw.githubusercontent.com/LiteLDev/preloader-android/175ef8251f4fe234ab46f7661dc1785bbf7e2ec9/src/pl/c")
 fetch("${deps}/Mod.h" "${preloader}/Mod.h" 12a34783c65814f8f685e5a7d0ee0e37475267f93a1a38639e3546ab9caabf9b)

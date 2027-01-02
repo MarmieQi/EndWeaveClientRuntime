@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
-import static ew.ui.EwText.tr;
+import static verspan.ui.VerSpanText.tr;
 
 import android.app.Activity;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.app.Application;
-import static ew.ui.EwStyle.*;
+import static verspan.ui.VerSpanStyle.*;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -45,14 +45,14 @@ import java.util.Map;
 /**
  * Pure native Android View floating overlay (zero WebView, instant 0ms open/close).
  */
-public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
-    private static final String TAG = "EWClient";
+public final class VerSpanUiEntry implements Application.ActivityLifecycleCallbacks {
+    private static final String TAG = "VerSpan";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
 
 
     private static Application sApp;
-    private static EwUiEntry sLifecycle;
+    private static VerSpanUiEntry sLifecycle;
     private static Activity sActivity;
     private static WindowManager sWm;
     private static int sGeneration;
@@ -70,7 +70,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
     private static boolean sMainMenu;
 
     private static int sActiveTab = 0;
-    private static EwNavigation sNavigation;
+    private static VerSpanNavigation sNavigation;
     private static LinearLayout sPendingBanner;
     private static TextView sPendingText;
     private static TextView sUndoBtn;
@@ -91,10 +91,12 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
     private static boolean sValXbox = true;
     private static boolean sValRealms = true;
     private static int sValFallback = 0;
+    private static boolean sMirrorEnabled;
+    private static String sMirrorPreset;
     private static EditText sEditMirror;
     private static boolean sSettingsBound;
 
-    private EwUiEntry() {}
+    private VerSpanUiEntry() {}
 
     public static boolean install() {
         final int gen = ++sGeneration;
@@ -121,7 +123,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         MAIN.post(() -> {
             if (sMainMenu == mainMenu) return;
             sMainMenu = mainMenu;
-            if (mainMenu && EwText.refresh()) {
+            if (mainMenu && VerSpanText.refresh()) {
                 retranslateInPlace();
             }
             if (!mainMenu && sPanelOpen) {
@@ -138,11 +140,11 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         Application app = currentApplication();
         if (app == null) {
             if (attempt < 60) MAIN.postDelayed(() -> tryInstall(attempt + 1, gen), 500);
-            else Log.e(TAG, "EwUiEntry: Application unavailable");
+            else Log.e(TAG, "VerSpanUiEntry: Application unavailable");
             return;
         }
         sApp = app;
-        sLifecycle = new EwUiEntry();
+        sLifecycle = new VerSpanUiEntry();
         sApp.registerActivityLifecycleCallbacks(sLifecycle);
         attachToActivity(tryFindResumedActivity());
         MAIN.postDelayed(sPollTick, 600);
@@ -173,7 +175,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
             }, 300);
             return;
         }
-        EwText.refresh();
+        VerSpanText.refresh();
         buildPill(act);
         syncVisibility();
         refreshStateFromNative(true);
@@ -314,21 +316,21 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
 
         backdrop.setBackgroundColor(0x60000000);
         ScrollView scroll = new ScrollView(act);
-        sNavigation = new EwNavigation(act, sActiveTab, idx -> {
+        sNavigation = new VerSpanNavigation(act, sActiveTab, idx -> {
             sActiveTab = idx;
             sSettingsBound = false;
             if (idx == 1 && !sAutoRefreshed) {
                 sAutoRefreshed = true;
-                EwNativeBridge.nativeCommand("refresh", "");
+                VerSpanNativeBridge.nativeCommand("refresh", "");
             }
             sLastRenderedSignature = "";
             scroll.scrollTo(0, 0);
             renderPanel(act, sLastState);
-        }, EwUiEntry::togglePanel);
-        EwNavigation panel = sNavigation;
+        }, VerSpanUiEntry::togglePanel);
+        VerSpanNavigation panel = sNavigation;
         backdrop.addView(panel, new FrameLayout.LayoutParams(0, 0));
         backdrop.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                EwOverlay.position(backdrop, panel));
+                VerSpanOverlay.position(backdrop, panel));
         LinearLayout card = panel.content;
 
         LinearLayout body = new LinearLayout(act);
@@ -348,7 +350,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         sPendingBanner.addView(sPendingText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         sUndoBtn = makeActionButton(act, tr("action.undo"));
         sUndoBtn.setOnClickListener(v -> {
-            EwNativeBridge.nativeCommand("clear_pending", "");
+            VerSpanNativeBridge.nativeCommand("clear_pending", "");
             refreshStateFromNative(true);
         });
         sPendingBanner.addView(sUndoBtn);
@@ -407,7 +409,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         body.addView(sOnlineErrorText, errLp);
 
         sPanelRoot = backdrop;
-        sPanelParams = EwMenuWindowPolicy.create(act);
+        sPanelParams = VerSpanMenuWindowPolicy.create(act);
         sSettingsBound = false;
         sLastRenderedSignature = "";
     }
@@ -422,7 +424,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
 
     private static void refreshStateFromNative(boolean force) {
         try {
-            String raw = EwNativeBridge.nativeQuery();
+            String raw = VerSpanNativeBridge.nativeQuery();
             JSONObject st = raw == null || raw.isEmpty() ? null : new JSONObject(raw);
             if (st == null || !st.has("installed")) {
                 updatePill(null);
@@ -431,10 +433,10 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
             sLastState = st;
             JSONObject settings = st.optJSONObject("settings");
             String language = settings == null ? "auto" : settings.optString("language", "auto");
-            boolean langChanged = !language.equals(EwText.preference);
+            boolean langChanged = !language.equals(VerSpanText.preference);
             if (langChanged) {
-                EwText.preference = language;
-                EwText.refresh();
+                VerSpanText.preference = language;
+                VerSpanText.refresh();
                 retranslateInPlace();
             }
             updatePill(st);
@@ -492,7 +494,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
             String ver = pend.optString("version", "");
             sPendingText.setText("delete".equals(action)
                     ? tr("pending.delete")
-                    : EwText.format("pending.install", ver));
+                    : VerSpanText.format("pending.install", ver));
             sPendingBanner.setVisibility(View.VISIBLE);
         } else {
             sPendingBanner.setVisibility(View.GONE);
@@ -513,9 +515,9 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         if (sActiveTab == 0) buildInstalledTab(act, st, busy);
         else if (sActiveTab == 1) buildOnlineTab(act, st, busy);
         else if (sActiveTab == 2) buildSettingsTab(act, st);
-        else EwLanguagePage.bind(act, sTabContent, sNavigation, code -> {
+        else VerSpanLanguagePage.bind(act, sTabContent, sNavigation, code -> {
             String patch = "{\"language\":" + JSONObject.quote(code) + "}";
-            EwNativeBridge.nativeCommand("set_settings", patch);
+            VerSpanNativeBridge.nativeCommand("set_settings", patch);
             refreshStateFromNative(true);
         });
     }
@@ -583,11 +585,11 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         TextView importBtn = makeActionButton(act, tr("action.import"));
         importBtn.setAlpha(busy ? 0.5f : 1.0f);
         importBtn.setEnabled(!busy);
-        importBtn.setOnClickListener(v -> EwPickerFragment.launch(act, (path, err) -> MAIN.post(() -> {
+        importBtn.setOnClickListener(v -> VerSpanPickerFragment.launch(act, (path, err) -> MAIN.post(() -> {
             if (err != null) {
                 Log.w(TAG, err);
             } else if (path != null) {
-                EwNativeBridge.nativeCommand("import", path);
+                VerSpanNativeBridge.nativeCommand("import", path);
                 try { new java.io.File(path).delete(); } catch (Throwable ignored) {}
                 refreshStateFromNative(true);
             }
@@ -600,7 +602,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         delBtn.setAlpha(canDel ? 1.0f : 0.4f);
         delBtn.setEnabled(canDel);
         delBtn.setOnClickListener(v -> {
-            EwNativeBridge.nativeCommand("delete", "");
+            VerSpanNativeBridge.nativeCommand("delete", "");
             refreshStateFromNative(true);
         });
         actions.addView(delBtn);
@@ -627,7 +629,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         refBtn.setEnabled(!busy);
         refBtn.setAlpha(busy ? 0.5f : 1.0f);
         refBtn.setOnClickListener(v -> {
-            EwNativeBridge.nativeCommand("refresh", "");
+            VerSpanNativeBridge.nativeCommand("refresh", "");
             refreshStateFromNative(true);
         });
         top.addView(refBtn);
@@ -705,7 +707,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
             dlBtn.setEnabled(!busy);
             dlBtn.setAlpha(busy ? 0.5f : 1.0f);
             dlBtn.setOnClickListener(v -> {
-                EwNativeBridge.nativeCommand("download", ver);
+                VerSpanNativeBridge.nativeCommand("download", ver);
                 refreshStateFromNative(true);
             });
             row.addView(dlBtn);
@@ -747,7 +749,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
             fbLabels.add(item.optString("name", String.valueOf(id)) + " (" + id + ")");
             fbValues.add(id);
         }
-        fallbackRow[0] = EwLanguagePage.addComboRow(
+        fallbackRow[0] = VerSpanLanguagePage.addComboRow(
                 act, sTabContent, sNavigation, tr("settings.fallback"), tr("settings.fallbackHint"),
                 fbLabels, selectedIdx, sValExternal, 6, idx -> {
                     sValFallback = fbValues.get(idx);
@@ -757,19 +759,24 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         addToggleRow(act, tr("settings.friends"), tr("settings.friendHint"), sValXbox, v -> sValXbox = v);
         addToggleRow(act, tr("settings.realms"), tr("settings.realmHint"), sValRealms, v -> sValRealms = v);
 
+        JSONArray presets = st.optJSONArray("mirror_presets");
+        java.util.List<String> hosts = new java.util.ArrayList<>();
+        for (int i = 0; presets != null && i < presets.length(); ++i) {
+            hosts.add(presets.optString(i));
+        }
+        sMirrorEnabled = set != null && set.optBoolean("mirror_enabled", false);
+        sMirrorPreset = set != null ? set.optString("mirror_preset", "") : "";
+        int selected = hosts.indexOf(sMirrorPreset);
+        int custom = hosts.size();
+        hosts.add(tr("settings.custom"));
+
         LinearLayout mirrorCard = new LinearLayout(act);
         mirrorCard.setOrientation(LinearLayout.VERTICAL);
-        mirrorCard.setPadding(unit(act, 10), unit(act, 8), unit(act, 10), unit(act, 8));
-        mirrorCard.setBackground(box(C_BG_ELEVATED, C_BORDER, unit(act, 1), unit(act, 7)));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.topMargin = unit(act, 7);
-
-        TextView mLbl = new TextView(act);
-        mLbl.setText(tr("settings.mirror"));
-        mLbl.setTextSize(TypedValue.COMPLEX_UNIT_PX, menuDensity(act) * 13);
-        mLbl.setTextColor(C_TEXT_SECONDARY);
-        mirrorCard.addView(mLbl);
+        mirrorCard.setVisibility(sMirrorEnabled ? View.VISIBLE : View.GONE);
+        addToggleRow(act, tr("settings.mirror"), tr("settings.mirrorHint"), sMirrorEnabled, enabled -> {
+            sMirrorEnabled = enabled;
+            mirrorCard.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        });
 
         LinearLayout inputRow = new LinearLayout(act);
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -781,7 +788,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         sEditMirror = new EditText(act);
         sEditMirror.setSingleLine(true);
         sEditMirror.setText(mirror);
-        sEditMirror.setHint(tr("settings.example") + ": https://ghfast.top/");
+        sEditMirror.setHint(tr("settings.example") + ": https://gh-proxy.org/");
         sEditMirror.setHintTextColor(0xFF484F58);
         sEditMirror.setTextColor(C_TEXT_PRIMARY);
         sEditMirror.setBackground(box(C_BG_INPUT, C_BORDER, unit(act, 1), unit(act, 5)));
@@ -795,9 +802,16 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.leftMargin = unit(act, 8);
         inputRow.addView(saveBtn, slp);
+        VerSpanLanguagePage.addComboRow(act, mirrorCard, sNavigation, tr("settings.mirrorAddress"), null,
+                hosts, selected < 0 ? custom : selected, true, 6, idx -> {
+                    sMirrorPreset = idx == custom ? "" : hosts.get(idx);
+                    inputRow.setVisibility(idx == custom ? View.VISIBLE : View.GONE);
+                    saveSettings();
+                });
+        inputRow.setVisibility(selected < 0 ? View.VISIBLE : View.GONE);
         mirrorCard.addView(inputRow, irLp);
 
-        sTabContent.addView(mirrorCard, mlp);
+        sTabContent.addView(mirrorCard);
         sSettingsBound = true;
     }
 
@@ -830,7 +844,7 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
         texts.addView(sub);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        EwCheckBox check = new EwCheckBox(act);
+        VerSpanCheckBox check = new VerSpanCheckBox(act);
         check.setContentDescription(title);
         check.setChecked(initial);
         check.setOnCheckedChangeListener((button, checked) -> {
@@ -852,8 +866,10 @@ public final class EwUiEntry implements Application.ActivityLifecycleCallbacks {
             obj.put("xbox_friend", sValXbox);
             obj.put("realms", sValRealms);
             obj.put("fallback_protocol", sValFallback);
+            obj.put("mirror_enabled", sMirrorEnabled);
+            obj.put("mirror_preset", sMirrorPreset);
             obj.put("mirror_prefix", sEditMirror != null ? sEditMirror.getText().toString().trim() : "");
-            EwNativeBridge.nativeCommand("set_settings", obj.toString());
+            VerSpanNativeBridge.nativeCommand("set_settings", obj.toString());
         } catch (Throwable ignored) {}
     }
 

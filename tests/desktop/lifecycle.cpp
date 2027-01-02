@@ -15,10 +15,10 @@ static bool check(const char* code) {
 }
 
 using namespace std::string_view_literals;
-using namespace ew::bridge;
+using namespace verspan::bridge;
 int main(int argc, char** argv) {
-    if (argc != 5 || !ew_start(argv[1], argv[2], argv[3], std::stoi(argv[4]))) return 1;
-    ew_tick();
+    if (argc != 5 || !verspan_start(argv[1], argv[2], argv[3], std::stoi(argv[4]))) return 1;
+    verspan_tick();
     assert(check("import client_host; assert client_host.instance is None"));
     PacketSession session;
     using enum PacketResult;
@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     auto request = "\xc1\x01\0\0\x08\xd3"sv;
     // Derive the request ID from the recorded handshake fixture.
     const int handshake = (request[0] & 127) | ((request[1] & 7) << 7);
-    session.bind(ew_packet, handshake);
+    session.bind(verspan_packet, handshake);
     assert(check(("handshake_id = " + std::to_string(handshake)).c_str()));
     assert(!session.needsIdentity());
     const int client = std::stoi(argv[4]);
@@ -49,14 +49,14 @@ int main(int argc, char** argv) {
     for (int target : {0, -1, client, 999999}) native(target);
     const int remote = client == 2225 ? 2259 : 2225;
     for (int target : {0, -1, client, 999999, remote}) {
-        assert(session.selectFriend(remote, client, true, ew_can_translate));
+        assert(session.selectFriend(remote, client, true, verspan_can_translate));
         // Cancel before handshake, then start a native or disabled friend join.
-        assert(!session.selectFriend(target, client, target != remote, ew_can_translate));
+        assert(!session.selectFriend(target, client, target != remote, verspan_can_translate));
         expectNative();
     }
     assert(!session.selectFriend(remote, client, true, nullptr));
-    assert(ew_can_translate(2169));
-    assert(session.selectFriend(2169, client, true, ew_can_translate));
+    assert(verspan_can_translate(2169));
+    assert(session.selectFriend(2169, client, true, verspan_can_translate));
     assert(session.selectExternal(remote, 2169, true) == remote);
     assert(session.selectExternal(0, 2169, true) == 2169);
     assert(session.selectExternal(0, 2169, false) == 0);
@@ -74,9 +74,9 @@ int main(int argc, char** argv) {
         native(-1);
         session.close(&peer);
         puts("Windows: 2225 -> 2259 -> native passed");
-        return !ew_stop();
+        return !verspan_stop();
     }
-    if (client != 2259) return !ew_stop();
+    if (client != 2259) return !verspan_stop();
     for (int i = 0; i < 2; ++i) {
         session.selectServer(2225);
         assert(session.handle(&peer, true, request, output) == Replace);
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
         assert(output == "\x81\x08\0\0\x08\xb1" "tail"sv);
         assert(session.handle(&peer, false, "\xa6\x01"sv, output) == Cancel);
         assert(session.handle(&peer, false, "\x02\0\0\0\0"sv, output) == Pass);
-        ew_tick();
+        verspan_tick();
         assert(check("client_host.instance.server.player.send_packet(handshake_id, b'abc')"));
         assert(session.poll(&other, output) == Pass);
         assert(session.poll(&peer, output) == Replace);
@@ -134,8 +134,8 @@ int main(int argc, char** argv) {
                     "assert len(scheduler.tasks) == 1\n"
                     "seen = []\n"
                     "scheduler.run_task(instance, lambda: seen.append(scheduler.clock), delay=1, period=2)");
-    for (int n = 0; n < 5; ++n) ew_tick();
+    for (int n = 0; n < 5; ++n) verspan_tick();
     ok &= check("assert scheduler.clock == initial + 5 and seen == [initial+i for i in (1,3,5)]\n"
                 "print('ticks:', scheduler.clock, 'callbacks:', seen)");
-    return !(ew_stop() && ok);
+    return !(verspan_stop() && ok);
 }

@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace ew {
+namespace verspan {
 Client loadedClient() {
     std::vector<Segment> segments;
     dl_iterate_phdr([](dl_phdr_info* module, size_t, void* ctx) {

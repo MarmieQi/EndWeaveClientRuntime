@@ -8,11 +8,11 @@ Set-Location $PSScriptRoot
 $processId=(adb -s $Device shell pidof org.levimc.launcher).Trim()
 if ($processId -notmatch '^\d+$') { throw 'Expected a single running launcher process' }
 $maps=adb -s $Device shell "su -c 'cat /proc/$processId/maps'" 
-$modules=$maps | Where-Object {$_ -match '/(libminecraftpe|libewclient|libembed|libpython3\.14|_pipeline|_python)\.so$'} | ForEach-Object {($_ -split '\s+')[-1]} | Sort-Object -Unique
-foreach ($name in 'libminecraftpe.so','libewclient.so','libembed.so','libpython3.14.so','_pipeline.so','_python.so') {
+$modules=$maps | Where-Object {$_ -match '/(libminecraftpe|libverspan|libembed|libpython3\.14|_pipeline|_python)\.so$'} | ForEach-Object {($_ -split '\s+')[-1]} | Sort-Object -Unique
+foreach ($name in 'libminecraftpe.so','libverspan.so','libembed.so','libpython3.14.so','_pipeline.so','_python.so') {
     if (!($modules -like "*/$name")) { throw "Missing $name in pid $processId" }
 }
-$lines=adb -s $Device logcat -d --pid=$processId -s 'EWClient:*'
+$lines=adb -s $Device logcat -d --pid=$processId -s 'VerSpan:*'
 if (!($lines -match 'MC [0-9.]+ protocol=[1-9][0-9]*') -or !($lines -match 'World tick attached')) {
     throw 'Game interface initialization failed'
 }

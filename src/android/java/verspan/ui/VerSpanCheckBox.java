@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.widget.CheckBox;
 
-import static ew.ui.EwStyle.*;
+import static verspan.ui.VerSpanStyle.*;
 
-final class EwCheckBox extends CheckBox {
+final class VerSpanCheckBox extends CheckBox {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    EwCheckBox(Context context) {
+    VerSpanCheckBox(Context context) {
         super(context);
         setButtonDrawable(null);
         setBackground(null);

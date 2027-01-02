@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace ew::spec {
+namespace verspan::spec {
 inline constexpr std::string_view module = "libminecraftpe.so";
 inline constexpr std::string_view release = "_RC";
 inline constexpr std::string_view protocolHeader = "X-NetworkProtocolVersion";

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
-import static ew.ui.EwText.tr;
+import static verspan.ui.VerSpanText.tr;
 
 import android.app.Activity;
 import android.app.Fragment;
@@ -25,9 +25,9 @@ import java.io.InputStream;
  * the path to Python PackageManager ("import").
  */
 @SuppressWarnings("deprecation")
-public final class EwPickerFragment extends Fragment {
-    private static final String TAG = "EWClient";
-    private static final String FRAG_TAG = "ew_whl_picker";
+public final class VerSpanPickerFragment extends Fragment {
+    private static final String TAG = "VerSpan";
+    private static final String FRAG_TAG = "verspan_whl_picker";
     private static final int REQ_PICK = 0x5E77;
 
     public interface Callback {
@@ -41,11 +41,11 @@ public final class EwPickerFragment extends Fragment {
         sCallback = cb;
         FragmentManager fm = activity.getFragmentManager();
         Fragment existing = fm.findFragmentByTag(FRAG_TAG);
-        EwPickerFragment frag;
-        if (existing instanceof EwPickerFragment) {
-            frag = (EwPickerFragment) existing;
+        VerSpanPickerFragment frag;
+        if (existing instanceof VerSpanPickerFragment) {
+            frag = (VerSpanPickerFragment) existing;
         } else {
-            frag = new EwPickerFragment();
+            frag = new VerSpanPickerFragment();
             fm.beginTransaction().add(frag, FRAG_TAG).commitAllowingStateLoss();
             fm.executePendingTransactions();
         }
@@ -97,7 +97,7 @@ public final class EwPickerFragment extends Fragment {
                 deliver(null, tr("error.wheel"));
                 return;
             }
-            String cacheRoot = EwNativeBridge.nativeGetCacheDir();
+            String cacheRoot = VerSpanNativeBridge.nativeGetCacheDir();
             File importDir = new File(cacheRoot, "imports");
             if (!importDir.exists()) importDir.mkdirs();
             File dst = new File(importDir, displayName);

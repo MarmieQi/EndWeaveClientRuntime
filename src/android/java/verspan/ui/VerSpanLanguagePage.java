@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
 import android.app.Activity;
 import android.graphics.Canvas;
@@ -19,12 +19,12 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 import static android.view.ViewGroup.LayoutParams.*;
-import static ew.ui.EwStyle.*;
-import static ew.ui.EwText.tr;
+import static verspan.ui.VerSpanStyle.*;
+import static verspan.ui.VerSpanText.tr;
 
 // Java port of LHolo backport/26.60 MenuViewWidgets::combo and its pending list.
-final class EwLanguagePage {
-    private EwLanguagePage() {}
+final class VerSpanLanguagePage {
+    private VerSpanLanguagePage() {}
 
     private static TextView text(Activity act, String value) {
         TextView v = new TextView(act);
@@ -36,9 +36,9 @@ final class EwLanguagePage {
         return v;
     }
 
-    static void bind(Activity act, LinearLayout page, EwNavigation card, Consumer<String> select) {
-        List<String> keys = EwText.languageKeys();
-        String pref = "language." + EwText.preference;
+    static void bind(Activity act, LinearLayout page, VerSpanNavigation card, Consumer<String> select) {
+        List<String> keys = VerSpanText.languageKeys();
+        String pref = "language." + VerSpanText.preference;
         int selected = keys.indexOf(pref);
         if (selected < 0) selected = Math.max(0, keys.indexOf("language.en_US"));
         List<String> labels = new ArrayList<>(keys.size());
@@ -47,7 +47,7 @@ final class EwLanguagePage {
                 idx -> select.accept(keys.get(idx).substring("language.".length())));
     }
 
-    static View addComboRow(Activity act, LinearLayout page, EwNavigation card, String title, String subtitle,
+    static View addComboRow(Activity act, LinearLayout page, VerSpanNavigation card, String title, String subtitle,
                             List<String> labels, int selectedIndex, boolean enabled, int topMarginDp,
                             IntConsumer onSelect) {
         final int[] current = { (selectedIndex >= 0 && selectedIndex < labels.size()) ? selectedIndex : 0 };
@@ -117,7 +117,7 @@ final class EwLanguagePage {
         return row;
     }
 
-    private static void expand(Activity act, EwNavigation card, View field, List<String> labels, int selected,
+    private static void expand(Activity act, VerSpanNavigation card, View field, List<String> labels, int selected,
                                IntConsumer select) {
         FrameLayout root = (FrameLayout) card.getParent();
         FrameLayout overlay = new FrameLayout(act);

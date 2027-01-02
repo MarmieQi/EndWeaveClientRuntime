@@ -5,7 +5,7 @@
 
 #include <string>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 
 // Platform-provided HTTP/HTTPS GET primitive for ServerProbe (dependency inversion).
 // Implemented separately under src/windows/net/ and src/android/net/.
@@ -19,4 +19,4 @@ struct ProbeTransport {
 // Platform-specific default transport factory (linked from windows/net or android/net).
 ProbeTransport defaultProbeTransport();
 
-} // namespace ew::bridge
+} // namespace verspan::bridge

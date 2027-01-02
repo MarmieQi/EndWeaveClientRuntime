@@ -12,7 +12,7 @@
 #include <string>
 #include <android/log.h>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 namespace {
 // NetworkPeer ABI from LeviLamina's Android headers. The timestamp shared_ptr
 // reference is opaque and forwarded to the original function unchanged.
@@ -48,7 +48,7 @@ std::mutex gate;
 std::size_t externalPort, externalProtocol, externalAddress, remoteProtocol;
 std::size_t joinContextOffset, gameInfoSlot, gameInfoProtocolOffset, realmsUrlOffset;
 int localProtocol{};
-decltype(&ew_can_translate) canTranslate{};
+decltype(&verspan_can_translate) canTranslate{};
 int maxRealmsProtocol{};
 std::string maxRealmsVersion;
 std::string maxRealmsProtocolStr;
@@ -79,7 +79,7 @@ void joinFlowStep1(void* self) {
                         enableXboxFriend.load(std::memory_order_relaxed), canTranslate);
                 }
                 if (translate) {
-                    __android_log_print(ANDROID_LOG_INFO, "EWClient",
+                    __android_log_print(ANDROID_LOG_INFO, "VerSpan",
                                         "Xbox friend join: target protocol=%d", realProto);
                     protoPtr = ptr;
                     savedProto = realProto;
@@ -109,7 +109,7 @@ RealmsSendRet realmsSend(void* self, const std::string& auth) {
                 session.selectServer(maxRealmsProtocol, active);
             }
             if (active) {
-                __android_log_print(ANDROID_LOG_INFO, "EWClient",
+                __android_log_print(ANDROID_LOG_INFO, "VerSpan",
                                     "Realms join request (%s): target protocol=%d (%s)",
                                     url.c_str(), maxRealmsProtocol, maxRealmsVersion.c_str());
             }
@@ -145,7 +145,7 @@ void* setRequestUrl(void* builder, const std::string& url) {
     auto original = reinterpret_cast<SetUrl>(joinUrlHook.original);
     if (enableExternal.load(std::memory_order_relaxed) && url.starts_with("http://") &&
         probe.requiresBareJoin(url, 1100)) {
-        __android_log_write(ANDROID_LOG_INFO, "EWClient", "Legacy join: removing query after HTTP 404");
+        __android_log_write(ANDROID_LOG_INFO, "VerSpan", "Legacy join: removing query after HTTP 404");
         return original(builder, url.substr(0, url.find('?')));
     }
     return original(builder, url);
@@ -193,11 +193,11 @@ void joinWorld(void* self, const char* world, ServerType type, void* target,
     }
     if (enabled) {
         if (protocol <= 0 && !extAddr.empty()) {
-            __android_log_print(ANDROID_LOG_INFO, "EWClient",
+            __android_log_print(ANDROID_LOG_INFO, "VerSpan",
                                 "NetworkWorldInfo type=%d protocol=0 (%s:%d) -> probing async (fallback=%d)",
                                 static_cast<int>(type), extAddr.c_str(), extPort, selected);
         } else {
-            __android_log_print(ANDROID_LOG_INFO, "EWClient", "NetworkWorldInfo type=%d protocol=%d",
+            __android_log_print(ANDROID_LOG_INFO, "VerSpan", "NetworkWorldInfo type=%d protocol=%d",
                                 static_cast<int>(type), protocol);
         }
     }
@@ -214,7 +214,7 @@ void send(void* peer, const std::string& frame, int reliability, int compression
         if (const int probed = probe.resolve(1200); probed > 0) {
             std::lock_guard lock(gate);
             session.selectExternal(probed, 0, enableExternal.load(std::memory_order_relaxed));
-            __android_log_print(ANDROID_LOG_INFO, "EWClient",
+            __android_log_print(ANDROID_LOG_INFO, "VerSpan",
                                 "External server probed: protocol=%d", probed);
         }
     }
@@ -271,9 +271,9 @@ void setFeatureToggles(bool external, bool xboxFriend, bool realms, int fallback
     fallbackExternalProtocol.store(fallbackProtocol > 0 ? fallbackProtocol : 0, std::memory_order_relaxed);
 }
 
-bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
-                   decltype(&ew_can_translate) canTranslateFn,
-                   decltype(&ew_max_supported) maxSupportedFn) {
+bool attachNetwork(const Client& client, decltype(&verspan_packet) callback,
+                   decltype(&verspan_can_translate) canTranslateFn,
+                   decltype(&verspan_max_supported) maxSupportedFn) {
     if (!client.externalServer || !client.remoteServer) return false;
     externalPort = client.externalServer + offsetof(ExternalPrefix, port);
     externalProtocol = client.externalServer + offsetof(ExternalPrefix, protocol);
@@ -301,12 +301,12 @@ bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
     if (client.requestBuilderUrl && joinUrlHook.install(client.requestBuilderUrl, reinterpret_cast<void*>(&setRequestUrl)))
         attached += ", JoinURL";
     else
-        __android_log_write(ANDROID_LOG_WARN, "EWClient", "Legacy join URL hook unavailable");
+        __android_log_write(ANDROID_LOG_WARN, "VerSpan", "Legacy join URL hook unavailable");
     if (client.clientJoinFlowStep1 && client.joinContextOffset && client.gameInfoSlot && client.gameInfoProtocolOffset) {
         if (joinFlowHook.install(client.clientJoinFlowStep1, reinterpret_cast<void*>(&joinFlowStep1))) {
             attached += ", XboxFriend";
         } else {
-            __android_log_write(ANDROID_LOG_WARN, "EWClient", "Social::ClientJoinFlow hook failed");
+            __android_log_write(ANDROID_LOG_WARN, "VerSpan", "Social::ClientJoinFlow hook failed");
         }
     }
     if (client.realmsSend && client.requestBuilderHeader && client.realmsUrlOffset && maxSupportedFn) {
@@ -323,11 +323,11 @@ bool attachNetwork(const Client& client, decltype(&ew_packet) callback,
                 realmsSendHook.detach();
                 requestHeaderHook.detach();
                 maxRealmsProtocol = 0;
-                __android_log_write(ANDROID_LOG_WARN, "EWClient", "Realms hook failed");
+                __android_log_write(ANDROID_LOG_WARN, "VerSpan", "Realms hook failed");
             }
         }
     }
-    __android_log_print(ANDROID_LOG_INFO, "EWClient", "Android hooks attached (%s)", attached.c_str());
+    __android_log_print(ANDROID_LOG_INFO, "VerSpan", "Android hooks attached (%s)", attached.c_str());
 
     std::lock_guard lock(gate);
     playerIdentity = reinterpret_cast<decltype(playerIdentity)>(client.playerIdentity);

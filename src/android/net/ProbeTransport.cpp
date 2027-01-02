@@ -16,7 +16,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-namespace ew::android::net {
+namespace verspan::android::net {
 namespace {
 std::atomic<JavaVM*> gVm{nullptr};
 }
@@ -24,9 +24,9 @@ std::atomic<JavaVM*> gVm{nullptr};
 void setJavaVm(JavaVM* vm) {
     gVm.store(vm, std::memory_order_release);
 }
-} // namespace ew::android::net
+} // namespace verspan::android::net
 
-namespace ew::bridge {
+namespace verspan::bridge {
 namespace {
 
 // Plain HTTP/1.1 GET via raw POSIX TCP socket (never blocked by Android Cleartext NetworkSecurityPolicy).
@@ -113,7 +113,7 @@ std::string posixHttpGet(const std::string& url, int timeoutMs, int* statusOut =
 
 // HTTPS GET via Android's java.net.HttpURLConnection (system CA trust store + system proxy).
 std::string jniHttpsGet(const std::string& url, int timeoutMs) {
-    JavaVM* vm = ew::android::net::gVm.load(std::memory_order_acquire);
+    JavaVM* vm = verspan::android::net::gVm.load(std::memory_order_acquire);
     if (!vm) return {};
 
     JNIEnv* env = nullptr;
@@ -198,4 +198,4 @@ ProbeTransport defaultProbeTransport() {
     return ProbeTransport{&androidHttpGet, &rejectsJoinQuery};
 }
 
-} // namespace ew::bridge
+} // namespace verspan::bridge

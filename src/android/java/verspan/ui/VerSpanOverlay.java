@@ -1,18 +1,18 @@
 // SPDX-FileCopyrightText: 2026 MarmieQi
 // SPDX-License-Identifier: Apache-2.0
 
-package ew.ui;
+package verspan.ui;
 
 import android.view.View;
 import android.widget.FrameLayout;
 
-final class EwOverlay {
-    private EwOverlay() {}
+final class VerSpanOverlay {
+    private VerSpanOverlay() {}
 
     static void position(FrameLayout root, View card) {
         float density = root.getResources().getDisplayMetrics().density;
         // LHolo MenuCardLayout: device insets, scaled minimum content dimensions.
-        float scale = EwStyle.menuDensity(root.getContext());
+        float scale = VerSpanStyle.menuDensity(root.getContext());
         int minWidth = Math.round((2 * 16 + 112 + 8 + 240) * scale);
         int minHeight = Math.round((2 * 16 + 52 + 8 + 42) * scale);
         int x = Math.min(Math.round(32 * density), Math.max(0, (root.getWidth() - minWidth) / 2));

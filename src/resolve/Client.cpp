@@ -10,7 +10,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace ew {
+namespace verspan {
 namespace {
 using View = std::string_view;
 using arm64::Word;
@@ -464,4 +464,4 @@ Client resolve(std::span<const Segment> segments) {
     return result;
 }
 
-}  // namespace ew
+}  // namespace verspan

@@ -4,7 +4,7 @@
 set(output "${PROJECT_SOURCE_DIR}/bin")
 set(bundle "${output}/android/${PROJECT_NAME}")
 set(stdlib "${PY}/lib/python3.14")
-set(stage "${PROJECT_BINARY_DIR}/ew-runtime-stage")
+set(stage "${PROJECT_BINARY_DIR}/verspan-runtime-stage")
 set(packages "${PROJECT_BINARY_DIR}/packages")
 set(runtime_zip "${PROJECT_BINARY_DIR}/runtime.zip")
 
@@ -30,11 +30,11 @@ string(JSON android_manifest REMOVE "${mod_manifest}" platform)
 string(JSON android_manifest SET "${android_manifest}" type [["preload-native"]])
 string(JSON android_manifest SET "${android_manifest}" minecraft_versions [=[["1.26.7*", "26.7*"]]=])
 set(modName "${PROJECT_NAME}")
-set(modFile "$<TARGET_FILE_NAME:ewclient>")
+set(modFile "$<TARGET_FILE_NAME:verspan>")
 set(modVersion "${PROJECT_VERSION}")
 string(CONFIGURE "${android_manifest}" android_manifest)
 file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/manifest.json" CONTENT "${android_manifest}\n")
-install(TARGETS ewclient LIBRARY DESTINATION .)
+install(TARGETS verspan LIBRARY DESTINATION .)
 install(TARGETS embed _python LIBRARY DESTINATION native)
 install(FILES "${PROJECT_BINARY_DIR}/manifest.json" "${runtime_zip}" DESTINATION .)
 install(FILES "${downloads}/${wheel}" DESTINATION plugins)
@@ -59,8 +59,8 @@ endforeach()
 add_custom_target(android_package
     COMMAND "${CMAKE_COMMAND}" --install "${PROJECT_BINARY_DIR}" --prefix "${bundle}" --strip
     COMMAND "${CMAKE_COMMAND}" -E chdir "${bundle}" "${CMAKE_COMMAND}" -E tar cf
-            "${output}/${PROJECT_NAME}-android-arm64.mcmod" --format=zip --
-            manifest.json "$<TARGET_FILE_NAME:ewclient>" runtime.zip native "plugins/${wheel}" ${notices}
-    DEPENDS ewclient embed _python "${runtime_zip}"
+            "${output}/${PROJECT_NAME}-client-android-arm64.mcmod" --format=zip --
+            manifest.json "$<TARGET_FILE_NAME:verspan>" runtime.zip native "plugins/${wheel}" ${notices}
+    DEPENDS verspan embed _python "${runtime_zip}"
     VERBATIM
 )

@@ -5,7 +5,7 @@
 #include "Hook.h"
 #include <mutex>
 
-namespace ew::bridge {
+namespace verspan::bridge {
 namespace {
 using TickWorld = void (*)(void*, const void*);
 Hook hook;

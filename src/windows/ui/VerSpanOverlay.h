@@ -5,14 +5,17 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
-namespace ew::win::ui {
+namespace verspan::win::ui {
 
 struct RuntimeFeatureSettings {
     bool        externalServer{true};
     bool        xboxFriend{true};
     bool        realms{true};
     int         fallbackProtocol{0};
+    bool        mirrorEnabled{false};
+    std::string mirrorPreset;
     std::string mirrorPrefix;
     std::string language{"auto"};
 };
@@ -23,7 +26,7 @@ struct OverlayBridge {
     std::function<void(const RuntimeFeatureSettings&)>       onSettingsUpdated;
 };
 
-class EndWeaveOverlay {
+class VerSpanOverlay {
 public:
     void bind(OverlayBridge bridge);
     void reset();
@@ -85,6 +88,7 @@ private:
     std::vector<ReleaseEntry> mReleases;
 
     RuntimeFeatureSettings mSettings;
+    std::vector<std::string> mMirrorPresets;
     char                   mMirrorBuf[256]{};
 
     bool        mTaskBusy{false};
@@ -95,4 +99,4 @@ private:
     std::string mTaskError;
 };
 
-}  // namespace ew::win::ui
+}  // namespace verspan::win::ui

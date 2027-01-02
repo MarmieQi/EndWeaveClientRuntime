@@ -1,21 +1,25 @@
-# EndWeaveClientRuntime
+# VerSpan
+
+简体中文 · [English](docs/README.en.md)
 
 **基岩版客户端跨版本联机模组**
 
 基于 [EndWeave](https://github.com/EndstoneMC/endweave)，让 Minecraft 基岩版客户端能够加入不同协议版本的服务器，无需频繁切换游戏版本。
 
-支持 Windows 和 Android。
+支持 Windows 和 Android，可跨版本加入外部服务器、Xbox 好友世界和 Realms。
+
+> VerSpan 是非官方第三方项目，与 EndstoneMC 无隶属关系。
 
 ## 安装和更新
 
-当前宿主适配基岩版 26.60 系列。可加入的服务器版本取决于 EndWeave 支持的协议范围，可在游戏主菜单点击悬浮按钮查看。
+点击游戏主菜单的悬浮按钮，可查看 EndWeave 支持的版本范围。
 
 退出游戏后，按平台安装。两个安装包都已包含 Python 和 EndWeave。
 
 | 平台 | 安装方式 | EndWeave 来源 |
 | --- | --- | --- |
-| Windows x64 | 将 `EndWeaveClientRuntime-windows-x64.zip` 解压到实例的 `mods/EndWeaveClientRuntime/`，确保该目录下直接包含 `manifest.json` | [EndstoneMC 官方发布](https://github.com/EndstoneMC/endweave/releases) |
-| Android ARM64 | 用 LeviLauncher 导入 `EndWeaveClientRuntime-android-arm64.mcmod` | [MarmieQi 第三方构建](https://github.com/MarmieQi/endweave/releases) |
+| Windows x64 | 将 `VerSpan-client-windows-x64.zip` 解压到实例的 `mods/VerSpan/`，确保该目录下直接包含 `manifest.json` | [EndstoneMC 官方发布](https://github.com/EndstoneMC/endweave/releases) |
+| Android ARM64 | 用 LeviLauncher 导入 `VerSpan-client-android-arm64.mcmod` | [MarmieQi 第三方构建](https://github.com/MarmieQi/endweave/releases) |
 
 - **更新宿主**时保留 `data/` 中的 `config.toml` 和 `runtime_ui.json`。如需沿用现有 EndWeave 版本，请保留对应的 wheel。
 - **更新 EndWeave** 时，在主菜单下载或导入插件包，重启游戏生效。手动安装时，退出游戏后在 `plugins/` 中只保留一个适用于当前平台的 `endstone_endweave-*.whl`。无需解压。
@@ -41,7 +45,7 @@ xmake f --wheel=build/cache/windows/endstone_endweave-0.7.0-cp312-abi3-win_amd64
 xmake
 ~~~
 
-调试时用 `xmake f -m debug`，发布前切回 `release`。仅编译主 DLL 可运行 `xmake build EndWeaveClientRuntime`。
+调试时用 `xmake f -m debug`，发布前切回 `release`。仅编译主 DLL 可运行 `xmake build VerSpan`。
 
 ### Android ARM64
 
@@ -59,11 +63,11 @@ pwsh -File ./build.ps1 -Configuration Release
 
 | 目录 | 用途 |
 | --- | --- |
-| `bin/` | 发布包及完整安装目录 `windows/EndWeaveClientRuntime/`、`android/EndWeaveClientRuntime/` |
+| `bin/` | 发布包及完整安装目录 `windows/VerSpan/`、`android/VerSpan/` |
 | `build/` | 构建中间产物、下载缓存和测试产物 |
 | `deps/` | Android 的 CPython SDK 和 Preloader 头文件 |
 
-手动部署 Windows 时使用完整安装目录。`bin/EndWeaveClientRuntime/` 仅包含原生打包产物。
+手动部署 Windows 时使用完整安装目录。`bin/VerSpan/` 仅包含原生打包产物。
 
 ## 运行机制
 
@@ -74,7 +78,7 @@ pwsh -File ./build.ps1 -Configuration Release
 | 主菜单 | `src/windows/ui/`，Dear ImGui，DX11/DX12 | `src/android/java/` 和 `src/android/ui/`，Java 与 JNI |
 | wheel 解压缓存 | `plugins/.local/` | 应用私有代码缓存中的 `plugins/` |
 
-两端都从游戏的连接流程获取信息，无需主动探测服务器。外部服或好友连接缺少有效目标协议、协议相同或不受支持时，走原生连接。Realms 有单独的版本协商逻辑，启用且本机协议低于 wheel 支持的最高协议时，在相关请求中使用该版本，并在加入时选择对应协议。
+两端优先使用游戏提供的协议号。手动添加的服务器缺少协议号时，VerSpan 会异步探测，探测失败时使用已设置的兜底协议。外服和好友联机若仍无法确定协议、双方协议相同或不支持转换，则走原生连接。Realms 启用版本协商后，仅在本机协议较低时使用 EndWeave 支持的最高协议。
 
 - `src/bridge/PacketSession.cpp` 仅在双方协议不同且均受支持时建立翻译会话。没有安装 EndWeave 时不启用翻译。
 - 两端在世界 Tick 中读取本地玩家的客户端 UUID，每个翻译会话只绑定一次，断开或重新握手后清除。代理服的玩家列表可能使用不同的 UUID。
@@ -85,7 +89,7 @@ pwsh -File ./build.ps1 -Configuration Release
 Windows 完成打包后，使用支持协议 2225 和 2259 的 Windows wheel 运行桌面测试。它覆盖启停、协议选择、UUID 和 Tick。以下示例使用 0.7.0。
 
 ~~~powershell
-$wheel = Get-Item ./bin/windows/EndWeaveClientRuntime/plugins/endstone_endweave-0.7.0-*.whl
+$wheel = Get-Item ./bin/windows/VerSpan/plugins/endstone_endweave-0.7.0-*.whl
 pwsh -File tests/desktop.ps1 -Wheel $wheel.FullName
 New-Item -ItemType Directory -Force build/tests/i18n | Out-Null
 clang++ -std=c++23 -Isrc -Ibuild/windows/i18n tests/i18n.cpp src/i18n/Translator.cpp -o build/tests/i18n/i18n-test.exe

@@ -18,10 +18,10 @@ jobs:
         include:
           - platform: win-x64
             runner: windows-2025
-            package: EndWeaveClientRuntime-windows-x64.zip
+            package: VerSpan-client-windows-x64.zip
           - platform: android-arm64
             runner: ubuntu-24.04
-            package: EndWeaveClientRuntime-android-arm64.mcmod
+            package: VerSpan-client-android-arm64.mcmod
     steps:
       - uses: actions/checkout@v6
         with:

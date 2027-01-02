@@ -22,17 +22,17 @@
 namespace {
 namespace fs = std::filesystem;
 JavaVM* jvm{};
-decltype(&ew_start) start;
-decltype(&ew_tick) tick;
-decltype(&ew_packet) packet;
-decltype(&ew_can_translate) canTranslate;
-decltype(&ew_max_supported) maxSupported;
-decltype(&ew_ui_query) uiQuery;
-decltype(&ew_ui_command) uiCommand;
-decltype(&ew_stop) stop;
+decltype(&verspan_start) start;
+decltype(&verspan_tick) tick;
+decltype(&verspan_packet) packet;
+decltype(&verspan_can_translate) canTranslate;
+decltype(&verspan_max_supported) maxSupported;
+decltype(&verspan_ui_query) uiQuery;
+decltype(&verspan_ui_command) uiCommand;
+decltype(&verspan_stop) stop;
 fs::path root, cache;
 
-ew::GameLanguage language;
+verspan::GameLanguage language;
 std::string readGameLocale() {
     if (!language.singleton || !language.current || !language.copy) return {};
     auto* service = reinterpret_cast<void* (*)()>(language.singleton)();
@@ -45,10 +45,10 @@ std::string readGameLocale() {
     if (!owner.localization) return {};
     return reinterpret_cast<std::string (*)(const void*)>(language.copy)(owner.localization.get());
 }
-ew::bridge::Hook screenHook;
+verspan::bridge::Hook screenHook;
 void onScreenChanged(void* self, const void* user, const std::string& name, void* context) {
-    if (ew::bridge::isMainMenu(name)) ew::i18n::setLocale(readGameLocale());
-    ew::android::ui::screenChanged(name);
+    if (verspan::bridge::isMainMenu(name)) verspan::i18n::setLocale(readGameLocale());
+    verspan::android::ui::screenChanged(name);
     reinterpret_cast<decltype(&onScreenChanged)>(screenHook.original)(self, user, name, context);
 }
 
@@ -66,7 +66,7 @@ fs::path codeCache(JavaVM* vm) {
     auto chars = env->GetStringUTFChars(value, nullptr);
     fs::path result(chars);
     env->ReleaseStringUTFChars(value, chars);
-    return result / "EndWeaveClientRuntime";
+    return result / "VerSpan";
 }
 
 void* openLibrary(const char* name) {
@@ -80,7 +80,7 @@ void* openLibrary(const char* name) {
 EXPORT bool PLMod_Load(JavaVM* vm, const PLModInfo* info) {
     try {
         jvm = vm;
-        ew::android::net::setJavaVm(vm);
+        verspan::android::net::setJavaVm(vm);
         root = info->mod_root_path;
         cache = codeCache(vm);
         fs::create_directories(cache);
@@ -94,68 +94,68 @@ EXPORT bool PLMod_Load(JavaVM* vm, const PLModInfo* info) {
         for (auto name : {"libpython3.14.so", "libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so"})
             openLibrary(name);
         auto runtime = openLibrary("libembed.so");
-        start = reinterpret_cast<decltype(start)>(dlsym(runtime, "ew_start"));
-        tick = reinterpret_cast<decltype(tick)>(dlsym(runtime, "ew_tick"));
-        stop = reinterpret_cast<decltype(stop)>(dlsym(runtime, "ew_stop"));
-        packet = reinterpret_cast<decltype(packet)>(dlsym(runtime, "ew_packet"));
-        canTranslate = reinterpret_cast<decltype(canTranslate)>(dlsym(runtime, "ew_can_translate"));
-        maxSupported = reinterpret_cast<decltype(maxSupported)>(dlsym(runtime, "ew_max_supported"));
-        uiQuery = reinterpret_cast<decltype(uiQuery)>(dlsym(runtime, "ew_ui_query"));
-        uiCommand = reinterpret_cast<decltype(uiCommand)>(dlsym(runtime, "ew_ui_command"));
+        start = reinterpret_cast<decltype(start)>(dlsym(runtime, "verspan_start"));
+        tick = reinterpret_cast<decltype(tick)>(dlsym(runtime, "verspan_tick"));
+        stop = reinterpret_cast<decltype(stop)>(dlsym(runtime, "verspan_stop"));
+        packet = reinterpret_cast<decltype(packet)>(dlsym(runtime, "verspan_packet"));
+        canTranslate = reinterpret_cast<decltype(canTranslate)>(dlsym(runtime, "verspan_can_translate"));
+        maxSupported = reinterpret_cast<decltype(maxSupported)>(dlsym(runtime, "verspan_max_supported"));
+        uiQuery = reinterpret_cast<decltype(uiQuery)>(dlsym(runtime, "verspan_ui_query"));
+        uiCommand = reinterpret_cast<decltype(uiCommand)>(dlsym(runtime, "verspan_ui_command"));
         return start && tick && stop && packet && canTranslate && maxSupported;
     } catch (const std::exception& e) {
-        __android_log_print(ANDROID_LOG_ERROR, "EWClient", "Load failed: %s", e.what());
+        __android_log_print(ANDROID_LOG_ERROR, "VerSpan", "Load failed: %s", e.what());
         return false;
     }
 }
 EXPORT bool PLMod_Enable() {
     try {
-        auto client = ew::loadedClient();
+        auto client = verspan::loadedClient();
         language = client.language;
-        __android_log_print(ANDROID_LOG_INFO, "EWClient", "MC %s protocol=%d",
+        __android_log_print(ANDROID_LOG_INFO, "VerSpan", "MC %s protocol=%d",
                             client.version.c_str(), client.protocol);
         for (const auto& entry : client.ledger) {
-            __android_log_write(ANDROID_LOG_INFO, "EWClient", entry.c_str());
+            __android_log_write(ANDROID_LOG_INFO, "VerSpan", entry.c_str());
         }
         if (!client.sendPacket || !client.receivePacket || !client.destroyPeer)
             throw std::runtime_error("BatchedNetworkPeer interfaces unresolved");
         if (!start(root.c_str(), cache.c_str(), client.version.c_str(), client.protocol)) return false;
-        if (!ew::bridge::attach(client.tickWorld, [](void* player) {
-            ew::bridge::bindLocalPlayer(player);
+        if (!verspan::bridge::attach(client.tickWorld, [](void* player) {
+            verspan::bridge::bindLocalPlayer(player);
             tick();
         })) {
             stop();
             throw std::runtime_error("LocalPlayer::tickWorld hook failed");
         }
-        __android_log_write(ANDROID_LOG_INFO, "EWClient", "World tick attached");
-        if (!ew::bridge::attachNetwork(client, packet, canTranslate, maxSupported)) {
-            ew::bridge::detach();
+        __android_log_write(ANDROID_LOG_INFO, "VerSpan", "World tick attached");
+        if (!verspan::bridge::attachNetwork(client, packet, canTranslate, maxSupported)) {
+            verspan::bridge::detach();
             stop();
             throw std::runtime_error("BatchedNetworkPeer hook failed");
         }
-        __android_log_write(ANDROID_LOG_INFO, "EWClient", "Network peer attached");
+        __android_log_write(ANDROID_LOG_INFO, "VerSpan", "Network peer attached");
         if (uiQuery && uiCommand && screenHook.install(client.screenChanged, reinterpret_cast<void*>(&onScreenChanged))) {
-            ew::android::ui::install(jvm, cache.string(), {
+            verspan::android::ui::install(jvm, cache.string(), {
                 uiQuery,
                 uiCommand,
                 [](bool ext, bool xbox, bool realms, int fallback) {
-                    ew::bridge::setFeatureToggles(ext, xbox, realms, fallback);
+                    verspan::bridge::setFeatureToggles(ext, xbox, realms, fallback);
                 },
             });
         } else {
-            __android_log_write(ANDROID_LOG_ERROR, "EWClient", "Menu overlay disabled: ScreenChanged or UI unavailable");
+            __android_log_write(ANDROID_LOG_ERROR, "VerSpan", "Menu overlay disabled: ScreenChanged or UI unavailable");
         }
         return true;
     } catch (const std::exception& e) {
-        __android_log_print(ANDROID_LOG_ERROR, "EWClient", "Enable failed: %s", e.what());
+        __android_log_print(ANDROID_LOG_ERROR, "VerSpan", "Enable failed: %s", e.what());
         return false;
     }
 }
 EXPORT bool PLMod_Disable() {
     bool removed = screenHook.detach();
-    ew::android::ui::uninstall();
-    removed = ew::bridge::detach() && removed;
-    removed = ew::bridge::detachNetwork() && removed;
+    verspan::android::ui::uninstall();
+    removed = verspan::bridge::detach() && removed;
+    removed = verspan::bridge::detachNetwork() && removed;
     return stop() && removed;
 }
 EXPORT bool PLMod_Unload() { return PLMod_Disable(); }
