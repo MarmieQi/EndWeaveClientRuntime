@@ -41,7 +41,7 @@ option("wheel")
 option_end()
 
 target("VerSpan")
-    add_rules("@levibuildscript/modpacker", {modVersion = "26.60.0", modPlatform = "client"})
+    add_rules("@levibuildscript/modpacker", {modVersion = "26.60.1", modPlatform = "client"})
     add_rules("@levibuildscript/linkrule")
     set_kind("shared")
     add_defines("LL_PLAT_C", "NOMINMAX", "UNICODE", "_HAS_CXX23=1")
